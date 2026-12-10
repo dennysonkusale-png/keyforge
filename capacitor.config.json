@@ -1,0 +1,19 @@
+{
+  "appId": "com.denny.keyforge",
+  "appName": "KeyForge",
+  "webDir": "www",
+  "backgroundColor": "#080d17",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "always",
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

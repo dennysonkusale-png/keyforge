@@ -1,0 +1,24 @@
+{
+  "name": "keyforge",
+  "version": "1.1.0",
+  "private": true,
+  "description": "KeyForge — offline, cryptographically secure password generator. Single-file web app plus a Capacitor wrapper for Android and iOS.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build-web.js",
+    "serve": "npm run build && npx --yes serve www",
+    "cap:add:android": "npm run build && npx cap add android",
+    "cap:add:ios": "npm run build && npx cap add ios",
+    "cap:sync": "npm run build && npx cap sync",
+    "cap:open:android": "npx cap open android",
+    "cap:open:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

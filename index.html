@@ -1,0 +1,2987 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="KeyForge is a fast, offline, cryptographically secure password and passphrase generator. Passwords are created in your browser with the Web Crypto API and are never transmitted or stored.">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080d17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KeyForge">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>KeyForge &middot; Secure Password Generator</title>
+<script>
+/* Set the colour theme before first paint so the page never flashes the wrong palette. */
+(function () {
+  try {
+    var raw = localStorage.getItem('keyforge.appearance');
+    if (raw) {
+      var a = JSON.parse(raw);
+      var t = a && a.theme ? a.theme : 'system';
+      if (t === 'system') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    }
+  } catch (e) { /* storage blocked: keep the default */ }
+})();
+</script>
+<style>
+/* ============================================================
+   KeyForge — design tokens
+   ============================================================ */
+:root{
+  color-scheme: dark;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-xs: 9px;
+  --pill: 999px;
+
+  --bg: #080d17;
+  --surface: #121a29;
+  --surface-2: #1a2436;
+  --text: #e9eefb;
+  --muted: #93a1bd;
+  --border: rgba(255,255,255,.10);
+  --accent: #5b8cff;
+  --accent-weak: rgba(91,140,255,.14);
+  --accent-ink: #08111f;
+  --btn-bg: #5b8cff;
+  --btn-text: #08111f;
+
+  --good: #22c55e;
+  --warn: #f59e0b;
+  --bad: #ef4444;
+  --shadow: 0 24px 60px rgba(3,7,18,.42);
+
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+html[data-theme="light"]{
+  color-scheme: light;
+  --bg: #f3f6fc;
+  --surface: #ffffff;
+  --surface-2: #f1f5fb;
+  --text: #0e1a2d;
+  --muted: #54627d;
+  --border: rgba(14,26,45,.10);
+  --accent: #2563eb;
+  --accent-weak: rgba(37,99,235,.10);
+  --accent-ink: #ffffff;
+  --btn-bg: #2563eb;
+  --btn-text: #ffffff;
+  --shadow: 0 18px 44px rgba(15,27,45,.09);
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+*,*::before,*::after{ box-sizing: border-box; }
+html,body{ min-height:100%; }
+body{
+  margin:0;
+  font-family: var(--font);
+  font-size:16px;
+  line-height:1.5;
+  color: var(--text);
+  background:
+    radial-gradient(1100px 620px at 8% -12%, var(--accent-weak), transparent 62%),
+    radial-gradient(900px 520px at 102% -4%, rgba(124,58,237,.12), transparent 58%),
+    var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color .3s ease, color .3s ease;
+  display: flex; flex-direction: column; min-height: 100dvh;
+}
+h1,h2,h3,h4{ margin:0; line-height:1.25; letter-spacing:-.01em; }
+p{ margin:0; }
+button,input,select,textarea{ font: inherit; color: inherit; }
+button{ cursor:pointer; }
+a{ color: var(--accent); }
+:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+::selection{ background: var(--accent); color: var(--accent-ink); }
+.sr-only{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+.skip-link{
+  position:absolute; left:12px; top:-60px; z-index:200;
+  background: var(--accent); color: var(--accent-ink);
+  padding:10px 16px; border-radius: 10px; text-decoration:none; font-weight:600;
+  transition: top .18s ease;
+}
+.skip-link:focus{ top:12px; }
+
+/* ============================================================
+   Layout
+   ============================================================ */
+.app{
+  width: 100%; max-width: 1260px; margin: 0 auto;
+  padding: clamp(14px,2.6vw,26px) clamp(14px,2.6vw,26px) 8px;
+  display: flex; flex-direction: column; flex: 1 0 auto;
+}
+.app-header{
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap: 14px; padding-bottom: 4px;
+}
+.brand{ display:flex; align-items:center; gap: 12px; min-width:0; }
+.brand-mark{
+  width:44px; height:44px; flex:0 0 auto; display:grid; place-items:center;
+  border-radius: 14px; color: var(--accent-ink);
+  background: var(--accent);
+  background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #7c3aed));
+  box-shadow: 0 8px 22px var(--accent-weak);
+}
+.brand-mark svg{ width:24px; height:24px; display:block; }
+.brand h1{ font-size: clamp(1.05rem,2.2vw,1.3rem); font-weight:700; }
+.brand-sub{ font-size:.78rem; color: var(--muted); margin-top:2px; }
+.header-actions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+.layout{ margin-top: 16px; }
+.col{ display:grid; gap:16px; min-width:0; }
+
+/* Screens: one per tab on phones, all of them side by side on desktop. */
+.screen{ display:none; }
+.screen.is-active{ display:grid; gap:14px; }
+@media (min-width: 1000px){
+  .layout{
+    display:grid; gap: 16px; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); align-items:start;
+  }
+  .screen{ display:grid; gap:16px; align-content:start; }
+  .screen[data-screen="create"]{ grid-column: 1; grid-row: 1; }
+  .screen[data-screen="options"]{ grid-column: 1; grid-row: 2; }
+  .screen[data-screen="tools"]{ grid-column: 2; grid-row: 1 / span 2; }
+}
+
+/* ============================================================
+   Cards
+   ============================================================ */
+.card{
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(15px,2.2vw,22px);
+  box-shadow: var(--shadow);
+  min-width:0;
+}
+.card-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.card-title{ font-size:.78rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color: var(--muted); }
+.card-hint{ font-size:.78rem; color: var(--muted); }
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding: 11px 16px; border-radius: var(--radius-sm);
+  border:1px solid var(--border); background: var(--surface-2); color: var(--text);
+  font-weight:600; font-size:.9rem; line-height:1;
+  transition: transform .12s ease, background .18s ease, border-color .18s ease, opacity .18s ease;
+  white-space:nowrap;
+}
+.btn:hover{ border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.btn:active{ transform: translateY(1px); }
+.btn[disabled]{ opacity:.5; cursor:not-allowed; }
+.btn svg{ width:16px; height:16px; flex:0 0 auto; }
+.btn-primary{
+  background: var(--btn-bg); color: var(--btn-text); border-color: transparent;
+  box-shadow: 0 10px 24px -10px var(--btn-bg);
+}
+.btn-primary:hover{ filter: brightness(1.06); border-color: transparent; }
+.btn-ghost{ background: transparent; }
+.btn-sm{ padding: 7px 11px; font-size:.8rem; border-radius: var(--radius-xs); }
+.btn-icon{ padding: 9px; width: 38px; height: 38px; }
+
+.segmented{
+  display:inline-flex; padding:4px; gap:2px; border-radius: var(--pill);
+  background: var(--surface-2); border:1px solid var(--border);
+}
+.segmented button{
+  border:0; background:transparent; color: var(--muted);
+  padding: 7px 13px; border-radius: var(--pill); font-size:.8rem; font-weight:600;
+  transition: background .18s ease, color .18s ease;
+}
+.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"]{
+  background: var(--accent); color: var(--accent-ink);
+}
+
+/* ============================================================
+   Password display
+   ============================================================ */
+.display-card{ position:relative; overflow:hidden; }
+.display-card::before{
+  content:''; position:absolute; inset:0 0 auto 0; height:3px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent));
+}
+.pw-stage{
+  background: var(--surface-2);
+  border:1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: clamp(14px,2.2vw,20px);
+  display:flex; align-items:center; gap:12px; min-height: 84px;
+}
+.pw-text{
+  flex:1 1 auto; min-width:0;
+  font-family: var(--mono);
+  font-size: clamp(1.05rem, 3.1vw, 1.55rem);
+  font-weight:600; letter-spacing:.02em; line-height:1.35;
+  word-break: break-all; overflow-wrap:anywhere;
+  color: var(--text);
+  transition: color .2s ease, filter .2s ease;
+}
+.pw-text.is-masked{ color: var(--muted); letter-spacing:.12em; }
+.pw-text.is-empty{ color: var(--muted); font-family: var(--font); font-size:1rem; font-weight:500; letter-spacing:0; }
+.pw-meta{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:14px; }
+.meter{
+  flex:1 1 150px; min-width:120px; height:8px; border-radius: var(--pill);
+  background: var(--surface-2); border:1px solid var(--border); overflow:hidden;
+}
+.meter > span{
+  display:block; height:100%; width:0%; border-radius: var(--pill);
+  background: var(--bad); transition: width .35s cubic-bezier(.2,.8,.2,1), background .3s ease;
+}
+.meter[data-level="0"] > span{ background:#ef4444; }
+.meter[data-level="1"] > span{ background:#f97316; }
+.meter[data-level="2"] > span{ background:#eab308; }
+.meter[data-level="3"] > span{ background:#22c55e; }
+.meter[data-level="4"] > span{ background:#10b981; }
+.chip{
+  display:inline-flex; align-items:center; gap:6px;
+  padding: 4px 10px; border-radius: var(--pill);
+  background: var(--surface-2); border:1px solid var(--border);
+  font-size:.76rem; font-weight:600; color: var(--muted); white-space:nowrap;
+}
+.chip strong{ color: var(--text); font-weight:700; }
+.chip.accent{ background: var(--accent-weak); border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
+.display-actions{ display:flex; flex-wrap:wrap; gap:9px; margin-top:16px; }
+.display-actions .btn-primary{ flex: 1 1 150px; }
+
+/* ============================================================
+   Batch list
+   ============================================================ */
+.batch-list{ display:grid; gap:8px; max-height: 420px; overflow:auto; padding-right:4px; }
+.pw-row{
+  display:flex; align-items:center; gap:10px;
+  padding: 9px 10px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border);
+  transition: border-color .18s ease, background .18s ease;
+  cursor:pointer;
+}
+.pw-row:hover{ border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.pw-row.is-selected{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pw-row .idx{ font-size:.72rem; color: var(--muted); font-variant-numeric: tabular-nums; width:22px; flex:0 0 auto; }
+.pw-row .val{
+  flex:1 1 auto; min-width:0; font-family: var(--mono); font-size:.82rem;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.pw-row .mini{
+  border:1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 8px; padding:5px 9px; font-size:.72rem; font-weight:600;
+  transition: color .18s ease, border-color .18s ease;
+}
+.pw-row .mini:hover{ color: var(--accent); border-color: var(--accent); }
+
+/* ============================================================
+   Controls
+   ============================================================ */
+.control{ margin-bottom: 20px; }
+.control:last-child{ margin-bottom:0; }
+.control-head{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:9px; }
+.control-label{ font-size:.85rem; font-weight:600; }
+.control-value{
+  font-family: var(--mono); font-size:.9rem; font-weight:700; color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.range-row{ display:flex; align-items:center; gap:12px; }
+input[type="range"]{
+  -webkit-appearance:none; appearance:none; flex:1 1 auto; width:100%;
+  height: 26px; background: transparent; margin:0;
+}
+input[type="range"]::-webkit-slider-runnable-track{
+  height:6px; border-radius: var(--pill);
+  background: linear-gradient(90deg, var(--accent) var(--fill,50%), var(--surface-2) var(--fill,50%));
+  border:1px solid var(--border);
+}
+input[type="range"]::-moz-range-track{
+  height:6px; border-radius: var(--pill); background: var(--surface-2); border:1px solid var(--border);
+}
+input[type="range"]::-moz-range-progress{ height:6px; border-radius: var(--pill); background: var(--accent); }
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none; width:20px; height:20px; margin-top:-8px;
+  border-radius:50%; background: var(--surface); border:2px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor:pointer; transition: transform .12s ease;
+}
+input[type="range"]::-moz-range-thumb{
+  width:18px; height:18px; border-radius:50%; background: var(--surface);
+  border:2px solid var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor:pointer;
+}
+input[type="range"]:active::-webkit-slider-thumb{ transform: scale(1.12); }
+
+.num-input{
+  width: 74px; flex:0 0 auto; text-align:center;
+  padding: 8px 6px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border);
+  font-family: var(--mono); font-weight:700; font-size:.88rem;
+  -moz-appearance: textfield;
+}
+.num-input::-webkit-outer-spin-button,
+.num-input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+
+.chips{ display:flex; flex-wrap:wrap; gap:7px; }
+.chip-btn{
+  padding: 6px 11px; border-radius: var(--pill);
+  background: var(--surface-2); border:1px solid var(--border);
+  color: var(--muted); font-size:.78rem; font-weight:600;
+  font-family: var(--mono);
+  transition: all .16s ease;
+}
+.chip-btn:hover{ color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.chip-btn[aria-pressed="true"]{
+  background: var(--accent-weak); border-color: var(--accent); color: var(--accent);
+}
+
+/* Switch rows */
+.switch-row{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding: 11px 12px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border);
+  cursor:pointer; transition: border-color .18s ease;
+}
+.switch-row:hover{ border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.switch-row + .switch-row{ margin-top:8px; }
+.switch-text{ min-width:0; }
+.switch-title{ display:block; font-size:.85rem; font-weight:600; }
+.switch-desc{ display:block; font-size:.75rem; color: var(--muted); margin-top:1px; }
+input.switch{
+  -webkit-appearance:none; appearance:none; flex:0 0 auto;
+  width:46px; height:26px; border-radius: var(--pill);
+  background: var(--surface); border:1px solid var(--border);
+  position:relative; cursor:pointer; transition: background .2s ease, border-color .2s ease;
+  margin:0;
+}
+input.switch::after{
+  content:''; position:absolute; top:2px; left:2px; width:20px; height:20px;
+  border-radius:50%; background: var(--muted); transition: left .2s cubic-bezier(.2,.8,.2,1), background .2s ease;
+}
+input.switch:checked{ background: var(--accent); border-color: var(--accent); }
+input.switch:checked::after{ left:22px; background:#fff; }
+
+.types-grid{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; }
+@media (min-width: 620px){ .types-grid{ grid-template-columns: repeat(4, minmax(0,1fr)); } }
+.type-card{
+  display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+  padding: 11px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border);
+  cursor:pointer; transition: all .16s ease; min-width:0;
+}
+.type-card:hover{ border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.type-card:has(input:checked){ background: var(--accent-weak); border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.type-card input{ position:absolute; opacity:0; pointer-events:none; }
+.type-card .t-name{ font-size:.82rem; font-weight:600; display:flex; align-items:center; gap:7px; }
+.type-card .t-sample{ font-family: var(--mono); font-size:.72rem; color: var(--muted); }
+.tick{
+  width:16px; height:16px; border-radius:5px; border:1.5px solid var(--muted);
+  display:grid; place-items:center; flex:0 0 auto; transition: all .16s ease;
+}
+.tick svg{ width:11px; height:11px; opacity:0; color: var(--accent-ink); }
+.type-card input:checked ~ .t-name .tick{ background: var(--accent); border-color: var(--accent); }
+.type-card input:checked ~ .t-name .tick svg{ opacity:1; }
+.type-card input:focus-visible ~ .t-name .tick{ outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Details / accordion */
+details.panel{
+  border:1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-2); overflow:hidden;
+}
+details.panel + details.panel{ margin-top:10px; }
+details.panel > summary{
+  list-style:none; cursor:pointer; padding: 13px 15px;
+  font-size:.85rem; font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+details.panel > summary::-webkit-details-marker{ display:none; }
+details.panel > summary::after{
+  content:''; width:8px; height:8px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted);
+  transform: rotate(45deg); transition: transform .2s ease; margin-right:3px; flex:0 0 auto;
+}
+details.panel[open] > summary::after{ transform: rotate(-135deg); }
+details.panel .panel-body{ padding: 0 15px 15px; }
+.summary-sub{ font-weight:500; color: var(--muted); font-size:.76rem; }
+
+.text-input, textarea.text-input{
+  width:100%; padding: 10px 12px; border-radius: var(--radius-xs);
+  background: var(--surface); border:1px solid var(--border);
+  font-family: var(--mono); font-size:.85rem;
+  transition: border-color .18s ease;
+}
+.text-input:focus{ border-color: var(--accent); outline:none; box-shadow: 0 0 0 3px var(--accent-weak); }
+textarea.text-input{ resize: vertical; min-height:70px; }
+.hint{ font-size:.75rem; color: var(--muted); margin-top:6px; }
+.hint.warn{ color: var(--warn); }
+
+/* ============================================================
+   Strength panel
+   ============================================================ */
+.score-row{ display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.score-badge{
+  width:54px; height:54px; flex:0 0 auto; border-radius:16px;
+  display:grid; place-items:center; font-weight:800; font-size:.95rem;
+  font-family: var(--mono); background: var(--surface-2);
+  border:1px solid var(--border); color: var(--muted);
+  transition: all .25s ease;
+}
+.score-badge[data-level="0"]{ background: rgba(239,68,68,.14); color:#ef4444; border-color: rgba(239,68,68,.35); }
+.score-badge[data-level="1"]{ background: rgba(249,115,22,.14); color:#f97316; border-color: rgba(249,115,22,.35); }
+.score-badge[data-level="2"]{ background: rgba(234,179,8,.14); color:#eab308; border-color: rgba(234,179,8,.35); }
+.score-badge[data-level="3"]{ background: rgba(34,197,94,.14); color:#22c55e; border-color: rgba(34,197,94,.35); }
+.score-badge[data-level="4"]{ background: rgba(16,185,129,.16); color:#10b981; border-color: rgba(16,185,129,.4); }
+.score-text .s-label{ font-size:1.02rem; font-weight:700; }
+.score-text .s-sub{ font-size:.78rem; color: var(--muted); }
+
+.stat-grid{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+.stat{
+  padding:10px 12px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border); min-width:0;
+}
+.stat .k{ font-size:.7rem; text-transform:uppercase; letter-spacing:.07em; color: var(--muted); font-weight:700; }
+.stat .v{ font-family: var(--mono); font-size:1rem; font-weight:700; margin-top:2px; }
+.stat .v small{ font-size:.7rem; color: var(--muted); font-weight:500; }
+
+.cat-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.cat-chips .chip.off{ opacity:.4; }
+
+.rec-list{ list-style:none; margin:0; padding:0; display:grid; gap:7px; }
+.rec-list li{
+  display:flex; gap:8px; align-items:flex-start;
+  font-size:.8rem; color: var(--muted); line-height:1.4;
+}
+.rec-list li::before{
+  content:''; width:6px; height:6px; border-radius:50%; flex:0 0 auto; margin-top:6px;
+  background: var(--accent);
+}
+.rec-list li.ok::before{ background: var(--good); }
+.rec-list li.warn::before{ background: var(--warn); }
+.rec-list li.bad::before{ background: var(--bad); }
+
+.note{
+  font-size:.72rem; color: var(--muted); line-height:1.5;
+  border-left:2px solid var(--border); padding-left:10px; margin-top:12px;
+}
+
+/* ============================================================
+   Tabs / tools
+   ============================================================ */
+.tabs{ display:flex; gap:4px; padding:4px; background: var(--surface-2); border:1px solid var(--border); border-radius: var(--pill); margin-bottom:14px; }
+.tabs button{
+  flex:1 1 0; min-width:0; border:0; background:transparent; color: var(--muted);
+  padding:7px 6px; border-radius: var(--pill); font-size:.76rem; font-weight:600;
+  transition: background .18s ease, color .18s ease; white-space:nowrap;
+}
+.tabs button[aria-selected="true"]{ background: var(--accent); color: var(--accent-ink); }
+[role="tabpanel"][hidden]{ display:none; }
+
+.hist-list{ display:grid; gap:7px; max-height: 260px; overflow:auto; }
+.hist-item{
+  display:flex; align-items:center; gap:9px; padding:8px 10px;
+  border-radius: var(--radius-xs); background: var(--surface-2); border:1px solid var(--border);
+}
+.hist-item .h-val{ flex:1 1 auto; min-width:0; font-family: var(--mono); font-size:.78rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hist-item .h-time{ font-size:.68rem; color: var(--muted); flex:0 0 auto; }
+.empty{
+  padding: 22px 14px; text-align:center; font-size:.82rem; color: var(--muted);
+  border:1px dashed var(--border); border-radius: var(--radius-sm);
+}
+
+.cmp-grid{ display:grid; gap:10px; }
+.cmp-results{ display:grid; gap:8px; margin-top:12px; }
+.cmp-row{
+  display:grid; grid-template-columns: 1fr auto 1fr; gap:8px; align-items:center;
+  padding: 8px 10px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border); font-size:.8rem;
+}
+.cmp-row .k{ grid-column: 1 / -1; font-size:.68rem; text-transform:uppercase; letter-spacing:.07em; color: var(--muted); font-weight:700; }
+.cmp-row .a, .cmp-row .b{ font-family: var(--mono); font-weight:700; }
+.cmp-row .a{ text-align:left; } .cmp-row .b{ text-align:right; }
+.cmp-row .win{ color: var(--good); }
+.verdict{ font-size:.85rem; font-weight:700; margin-top:10px; }
+
+/* ============================================================
+   Dialogs
+   ============================================================ */
+dialog{
+  border:1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text);
+  padding: 0; width: min(560px, calc(100vw - 32px));
+  box-shadow: 0 40px 90px rgba(0,0,0,.5);
+}
+dialog::backdrop{ background: rgba(4,8,16,.62); backdrop-filter: blur(3px); }
+.dialog-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding: 18px 20px 0; }
+.dialog-head h2{ font-size:1rem; font-weight:700; }
+.dialog-body{ padding: 14px 20px 20px; display:grid; gap:14px; }
+.dialog-foot{ display:flex; justify-content:flex-end; gap:9px; padding: 0 20px 20px; flex-wrap:wrap; }
+.dialog-close{ border:0; background:transparent; color: var(--muted); font-size:1.2rem; line-height:1; padding:6px 8px; border-radius:8px; }
+.dialog-close:hover{ color: var(--text); background: var(--surface-2); }
+
+.palette-grid{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; }
+@media (min-width: 520px){ .palette-grid{ grid-template-columns: repeat(4, minmax(0,1fr)); } }
+.palette{
+  display:flex; flex-direction:column; gap:7px; align-items:flex-start;
+  padding:9px; border-radius: var(--radius-xs);
+  background: var(--surface-2); border:1px solid var(--border);
+  transition: all .16s ease;
+}
+.palette:hover{ border-color: var(--accent); }
+.palette[aria-pressed="true"]{ border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-weak); }
+.palette .swatch{ display:flex; gap:3px; width:100%; }
+.palette .swatch span{ height:18px; flex:1 1 0; border-radius:4px; }
+.palette .p-name{ font-size:.68rem; font-weight:600; color: var(--muted); text-align:left; line-height:1.2; }
+
+.color-grid{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px; }
+.color-field{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius: var(--radius-xs); background: var(--surface-2); border:1px solid var(--border); font-size:.8rem; }
+input[type="color"]{
+  -webkit-appearance:none; appearance:none; width:34px; height:26px; padding:0;
+  border:1px solid var(--border); border-radius:7px; background:transparent; cursor:pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper{ padding:2px; }
+input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
+
+/* ============================================================
+   Toasts
+   ============================================================ */
+.toasts{
+  position: fixed; left:50%; bottom: 22px; transform: translateX(-50%);
+  z-index: 300; display:grid; gap:8px; width: min(440px, calc(100vw - 24px));
+  pointer-events:none;
+}
+.toast{
+  padding: 11px 15px; border-radius: var(--radius-sm);
+  background: var(--surface); border:1px solid var(--border);
+  box-shadow: 0 18px 40px rgba(0,0,0,.35);
+  font-size:.83rem; font-weight:600; display:flex; align-items:center; gap:9px;
+  animation: toastIn .22s ease;
+}
+.toast::before{ content:''; width:7px; height:7px; border-radius:50%; background: var(--good); flex:0 0 auto; }
+.toast.error::before{ background: var(--bad); }
+.toast.info::before{ background: var(--accent); }
+@keyframes toastIn{ from{ opacity:0; transform: translateY(10px); } to{ opacity:1; transform:none; } }
+
+/* ============================================================
+   Footer / docs
+   ============================================================ */
+.app-footer{
+  margin-top: auto; padding: 26px 0 28px;
+  border-top:1px solid var(--border);
+  font-size:.78rem; color: var(--muted);
+}
+.footer-top{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; justify-content:space-between; }
+.footer-links{ display:flex; flex-wrap:wrap; gap:14px; }
+.footer-links button{
+  background:none; border:0; color: var(--muted); font-size:.78rem; padding:0;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.footer-links button:hover{ color: var(--text); }
+.build-stamp{ font-family: var(--mono); font-size:.7rem; color: var(--muted); opacity:.8; }
+
+.docs{ margin-top:14px; }
+.docs h3{ font-size:.9rem; font-weight:700; margin: 14px 0 6px; color: var(--text); }
+.docs p, .docs li{ font-size:.8rem; line-height:1.6; }
+.docs ul{ margin:6px 0; padding-left: 18px; }
+.docs code{ font-family: var(--mono); font-size:.78rem; background: var(--surface-2); padding:1px 5px; border-radius:5px; }
+.doc-block{
+  border:1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 14px 16px; background: var(--surface); margin-top:10px;
+}
+
+/* ============================================================
+   Mobile app shell
+   ============================================================ */
+.tabbar{ display:none; }
+.mobile-generate{ display:none; }
+
+@media (max-width: 999px){
+  body{
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .app{ padding: 0 14px 6px; }
+
+  /* Compact, sticky app bar */
+  .app-header{
+    position: sticky; top: 0; z-index: 60;
+    margin: 0 -14px 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: nowrap;
+  }
+  .brand{ gap: 10px; }
+  .brand-mark{ width: 36px; height: 36px; border-radius: 12px; }
+  .brand-mark svg{ width: 20px; height: 20px; }
+  .brand h1{ font-size: 1.02rem; }
+  .brand-sub{ display: none; }
+  .header-actions .segmented{ display: none; }
+  .header-actions .btn-label{ display: none; }
+  .header-actions .btn{ padding: 0; width: 38px; height: 38px; border-radius: 12px; }
+
+  .layout{ margin-top: 0; }
+  .screen.is-active{ gap: 12px; }
+  .card{ padding: 16px; border-radius: 18px; box-shadow: 0 10px 26px rgba(3,7,18,.20); }
+  html[data-theme="light"] .card{ box-shadow: 0 8px 22px rgba(15,27,45,.07); }
+
+  .pw-stage{ min-height: 94px; }
+  .display-actions{ gap: 8px; }
+  .display-actions .btn{ flex: 1 1 calc(50% - 4px); padding: 12px 10px; }
+  .display-actions .btn-primary{ flex: 1 1 100%; padding: 14px; }
+  .display-actions .btn-ghost{ flex: 1 1 100%; }
+  .mobile-generate{ display: flex; width: 100%; padding: 15px; font-size: .95rem; }
+  .app-footer{ padding-bottom: 6px; }
+
+  /* Bottom tab bar */
+  .tabbar{
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+  }
+  .tabbar button{
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    border: 0; background: none; color: var(--muted);
+    font-size: .68rem; font-weight: 600; letter-spacing: .01em;
+    padding: 8px 0 6px; border-radius: 14px;
+    transition: color .18s ease, background .18s ease;
+  }
+  .tabbar button svg{ width: 22px; height: 22px; }
+  .tabbar button[aria-current="page"]{ color: var(--accent); }
+  .tabbar button:active{ background: var(--surface-2); }
+
+  .toasts{ bottom: calc(88px + env(safe-area-inset-bottom)); }
+}
+
+/* Dialogs become bottom sheets on phones */
+@media (max-width: 640px){
+  dialog{
+    width: 100%; max-width: 100%; margin: 0;
+    position: fixed; inset: auto 0 0 0;
+    max-height: 90dvh; overflow: auto;
+    border-radius: 22px 22px 0 0; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheetUp .26s cubic-bezier(.2,.9,.2,1);
+  }
+  dialog::backdrop{ background: rgba(4,8,16,.55); }
+  .dialog-head{ padding-top: 20px; }
+  .dialog-foot{
+    flex: 1 1 auto; position: sticky; bottom: 0;
+    background: var(--surface); padding-top: 12px; padding-bottom: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .dialog-foot .btn{ flex: 1 1 auto; }
+  @keyframes sheetUp{ from{ transform: translateY(100%); } to{ transform: translateY(0); } }
+}
+
+/* ============================================================
+   Responsive & motion
+   ============================================================ */
+@media (max-width: 560px){
+  .display-actions .btn{ flex: 1 1 calc(50% - 5px); }
+  .display-actions .btn-primary{ flex: 1 1 100%; }
+  .stat-grid{ grid-template-columns: 1fr 1fr; }
+  .tabs button{ font-size:.7rem; padding:7px 3px; }
+  .color-grid{ grid-template-columns: 1fr; }
+  .pw-text{ font-size: 1.02rem; }
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{ animation-duration:.001ms !important; transition-duration:.001ms !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to generator</a>
+
+<div class="app">
+  <!-- ================= HEADER ================= -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l7 3v5c0 4.4-3 8.3-7 9.5C8 19.3 5 15.4 5 11V6l7-3z"/>
+          <circle cx="12" cy="11" r="1.8"/>
+          <path d="M12 12.8V15"/>
+        </svg>
+      </div>
+      <div>
+        <h1>KeyForge</h1>
+        <p class="brand-sub">Cryptographically secure passwords, generated on your device</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="segmented" role="group" aria-label="Colour theme">
+        <button type="button" data-theme-set="light">Light</button>
+        <button type="button" data-theme-set="dark">Dark</button>
+        <button type="button" data-theme-set="system">System</button>
+      </div>
+      <button type="button" class="btn" id="btnAppearance" aria-haspopup="dialog" aria-controls="appearanceDialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21"/></svg>
+        <span class="btn-label">Appearance</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="layout">
+    <!-- ================= SCREEN: CREATE ================= -->
+    <div class="screen is-active" data-screen="create">
+
+      <!-- ---------- Password display ---------- -->
+      <section class="card display-card" id="cardDisplay" aria-labelledby="displayHeading">
+        <h2 id="displayHeading" class="sr-only">Generated password</h2>
+
+        <div class="pw-stage">
+          <div id="passwordOut" class="pw-text is-empty" aria-live="off">Press Generate to create a password</div>
+          <button type="button" class="btn btn-icon" id="btnReveal" aria-pressed="true" title="Show or hide the password" aria-label="Hide password">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+          </button>
+        </div>
+
+        <div class="pw-meta">
+          <div class="meter" id="meter" data-level="0" role="img" aria-label="Password strength"><span id="meterFill"></span></div>
+          <span class="chip" id="chipStrength">No password yet</span>
+          <span class="chip" id="chipEntropy"><strong>0</strong> bits</span>
+          <span class="chip" id="chipLength"><strong>0</strong> chars</span>
+        </div>
+
+        <div class="display-actions">
+          <button type="button" class="btn btn-primary" id="btnGenerate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5z"/></svg>
+            Generate password
+          </button>
+          <button type="button" class="btn" id="btnCopy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
+            Copy
+          </button>
+          <button type="button" class="btn" id="btnRegen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+            Regenerate
+          </button>
+          <button type="button" class="btn btn-ghost" id="btnReset">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v6h6"/><path d="M3.5 13a9 9 0 1 0 2.1-6.4L3 9"/></svg>
+            Reset
+          </button>
+        </div>
+      </section>
+
+      <!-- ---------- Batch ---------- -->
+      <section class="card" id="batchCard" hidden aria-labelledby="batchHeading">
+        <div class="card-head">
+          <h2 id="batchHeading" class="card-title">This batch</h2>
+          <span class="card-hint" id="batchHint">Click a row to feature it above</span>
+        </div>
+        <div class="batch-list" id="batchList"></div>
+      </section>
+
+    </div>
+
+    <!-- ================= SCREEN: OPTIONS ================= -->
+    <div class="screen" data-screen="options">
+      <!-- ---------- Options ---------- -->
+      <section class="card" id="cardOptions" aria-labelledby="optionsHeading">
+        <div class="card-head">
+          <h2 id="optionsHeading" class="card-title">Options</h2>
+          <span class="card-hint" id="modeHint">Random characters</span>
+        </div>
+
+        <!-- Mode -->
+        <div class="control">
+          <div class="control-head"><span class="control-label">Generation mode</span></div>
+          <div class="segmented" role="group" aria-label="Generation mode" id="modeGroup" style="width:100%">
+            <button type="button" data-mode="random" aria-pressed="true" style="flex:1 1 0">Random</button>
+            <button type="button" data-mode="pronounceable" aria-pressed="false" style="flex:1 1 0">Pronounceable</button>
+            <button type="button" data-mode="passphrase" aria-pressed="false" style="flex:1 1 0">Passphrase</button>
+          </div>
+        </div>
+
+        <!-- Length -->
+        <div class="control" id="lengthBlock">
+          <div class="control-head">
+            <label class="control-label" for="lengthRange">Password length</label>
+            <span class="control-value"><span id="lengthOut">16</span> characters</span>
+          </div>
+          <div class="range-row">
+            <input type="range" id="lengthRange" min="4" max="128" step="1" value="16" aria-describedby="lengthHint">
+            <input type="number" class="num-input" id="lengthNumber" min="4" max="128" step="1" value="16" aria-label="Password length, 4 to 128">
+          </div>
+          <div class="chips" style="margin-top:10px" id="lengthPresets" role="group" aria-label="Length presets">
+            <button type="button" class="chip-btn" data-len="8" aria-pressed="false">8</button>
+            <button type="button" class="chip-btn" data-len="12" aria-pressed="false">12</button>
+            <button type="button" class="chip-btn" data-len="16" aria-pressed="true">16</button>
+            <button type="button" class="chip-btn" data-len="20" aria-pressed="false">20</button>
+            <button type="button" class="chip-btn" data-len="24" aria-pressed="false">24</button>
+            <button type="button" class="chip-btn" data-len="32" aria-pressed="false">32</button>
+            <button type="button" class="chip-btn" data-len="48" aria-pressed="false">48</button>
+            <button type="button" class="chip-btn" data-len="64" aria-pressed="false">64</button>
+          </div>
+          <p class="hint" id="lengthHint">4–128 characters. 16 or more is a good default for most accounts.</p>
+        </div>
+
+        <!-- Passphrase options -->
+        <div class="control" id="passphraseBlock" hidden>
+          <div class="control-head">
+            <label class="control-label" for="wordRange">Words in passphrase</label>
+            <span class="control-value"><span id="wordOut">5</span> words</span>
+          </div>
+          <div class="range-row">
+            <input type="range" id="wordRange" min="3" max="10" step="1" value="5">
+            <input type="number" class="num-input" id="wordNumber" min="3" max="10" step="1" value="5" aria-label="Number of words, 3 to 10">
+          </div>
+          <div style="margin-top:12px">
+            <label class="control-label" for="separator">Separator</label>
+            <input type="text" class="text-input" id="separator" maxlength="3" value="-" aria-describedby="sepHint" style="margin-top:6px">
+            <p class="hint" id="sepHint">Examples: <code>-</code> <code>.</code> <code>_</code> or a space.</p>
+          </div>
+          <label class="switch-row" style="margin-top:12px">
+            <span class="switch-text">
+              <span class="switch-title">Capitalise words</span>
+              <span class="switch-desc">First letter of every word</span>
+            </span>
+            <input type="checkbox" class="switch" id="capWords" checked>
+          </label>
+          <label class="switch-row">
+            <span class="switch-text">
+              <span class="switch-title">Add a number</span>
+              <span class="switch-desc">Appends a random 2-digit number</span>
+            </span>
+            <input type="checkbox" class="switch" id="addNumber">
+          </label>
+        </div>
+
+        <!-- Quantity -->
+        <div class="control">
+          <div class="control-head">
+            <label class="control-label" for="qtyRange">How many passwords</label>
+            <span class="control-value"><span id="qtyOut">1</span></span>
+          </div>
+          <div class="range-row">
+            <input type="range" id="qtyRange" min="1" max="50" step="1" value="1">
+            <input type="number" class="num-input" id="qtyNumber" min="1" max="50" step="1" value="1" aria-label="Number of passwords, 1 to 50">
+          </div>
+        </div>
+
+        <!-- Character types -->
+        <div class="control" id="typesBlock">
+          <div class="control-head"><span class="control-label">Include characters</span></div>
+          <div class="types-grid">
+            <label class="type-card">
+              <input type="checkbox" id="chkUpper" checked>
+              <span class="t-name"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg></span>Uppercase</span>
+              <span class="t-sample">A–Z</span>
+            </label>
+            <label class="type-card">
+              <input type="checkbox" id="chkLower" checked>
+              <span class="t-name"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg></span>Lowercase</span>
+              <span class="t-sample">a–z</span>
+            </label>
+            <label class="type-card">
+              <input type="checkbox" id="chkDigits" checked>
+              <span class="t-name"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg></span>Numbers</span>
+              <span class="t-sample">0–9</span>
+            </label>
+            <label class="type-card">
+              <input type="checkbox" id="chkSymbols" checked>
+              <span class="t-name"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg></span>Symbols</span>
+              <span class="t-sample">!@#$</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Quick presets -->
+        <div class="control" id="presetsBlock">
+          <div class="control-head"><span class="control-label">Quick presets</span></div>
+          <div class="chips" id="quickPresets" role="group" aria-label="Character set presets">
+            <button type="button" class="chip-btn" data-preset="letters" aria-pressed="false">Letters only</button>
+            <button type="button" class="chip-btn" data-preset="letters-numbers" aria-pressed="false">Letters + numbers</button>
+            <button type="button" class="chip-btn" data-preset="all" aria-pressed="true">Letters + numbers + symbols</button>
+            <button type="button" class="chip-btn" data-preset="numbers" aria-pressed="false">Numbers only</button>
+          </div>
+        </div>
+
+        <!-- Advanced -->
+        <details class="panel" id="advancedPanel">
+          <summary>Advanced settings <span class="summary-sub">Ambiguous characters, duplicates, custom symbols</span></summary>
+          <div class="panel-body">
+            <label class="switch-row">
+              <span class="switch-text">
+                <span class="switch-title">Exclude ambiguous characters</span>
+                <span class="switch-desc">Removes O, 0, I, l, 1, | and `</span>
+              </span>
+              <input type="checkbox" class="switch" id="advAmbiguous">
+            </label>
+            <label class="switch-row">
+              <span class="switch-text">
+                <span class="switch-title">Exclude duplicate characters</span>
+                <span class="switch-desc">Every character appears at most once</span>
+              </span>
+              <input type="checkbox" class="switch" id="advUnique">
+            </label>
+            <label class="switch-row">
+              <span class="switch-text">
+                <span class="switch-title">Require one of each type</span>
+                <span class="switch-desc">Guarantees every selected category appears</span>
+              </span>
+              <input type="checkbox" class="switch" id="advRequireEach" checked>
+            </label>
+            <div style="margin-top:14px">
+              <label class="control-label" for="customSymbols">Custom special characters</label>
+              <input type="text" class="text-input" id="customSymbols" value="!@#$%^&amp;*()-_=+[]{};:,.?/" aria-describedby="symHint" style="margin-top:6px">
+              <p class="hint" id="symHint">Used when Symbols is enabled. Duplicates and spaces are removed automatically.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="panel" id="privacyPanel">
+          <summary>Privacy &amp; session <span class="summary-sub">Clipboard, history, reminders</span></summary>
+          <div class="panel-body">
+            <label class="switch-row">
+              <span class="switch-text">
+                <span class="switch-title">Clear clipboard after 30 seconds</span>
+                <span class="switch-desc">Only while this tab stays open and focused</span>
+              </span>
+              <input type="checkbox" class="switch" id="chkClearClip" checked>
+            </label>
+            <label class="switch-row">
+              <span class="switch-text">
+                <span class="switch-title">Keep a session history</span>
+                <span class="switch-desc">Off by default. Memory only, wiped on close or reset</span>
+              </span>
+              <input type="checkbox" class="switch" id="chkHistory">
+            </label>
+            <p class="hint">Nothing is ever written to localStorage, sessionStorage or cookies except your colour preferences.</p>
+          </div>
+        </details>
+      </section>
+
+      <button type="button" class="btn btn-primary mobile-generate" data-generate>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5z"/></svg>
+        Generate with these settings
+      </button>
+    </div>
+
+    <!-- ================= SCREEN: TOOLS ================= -->
+    <div class="screen" data-screen="tools">
+      <!-- ---------- Strength ---------- -->
+      <section class="card" id="cardStrength" aria-labelledby="strengthHeading">
+        <div class="card-head">
+          <h2 id="strengthHeading" class="card-title">Strength analysis</h2>
+          <span class="card-hint" id="strengthMode">—</span>
+        </div>
+
+        <div class="score-row">
+          <div class="score-badge" id="scoreBadge" data-level="0">—</div>
+          <div class="score-text">
+            <div class="s-label" id="strengthLabel">No password yet</div>
+            <div class="s-sub" id="strengthSub">Generate a password to see its rating</div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat"><div class="k">Entropy</div><div class="v"><span id="stEntropy">0</span> <small>bits</small></div></div>
+          <div class="stat"><div class="k">Length</div><div class="v"><span id="stLength">0</span> <small>chars</small></div></div>
+        </div>
+
+        <div class="cat-chips" id="stCats">
+          <span class="chip off" data-cat="upper">Uppercase</span>
+          <span class="chip off" data-cat="lower">Lowercase</span>
+          <span class="chip off" data-cat="digits">Numbers</span>
+          <span class="chip off" data-cat="symbols">Symbols</span>
+        </div>
+
+        <h3 class="card-title" style="margin-bottom:8px">Recommendations</h3>
+        <ul class="rec-list" id="recList">
+          <li>Generate a password to get recommendations.</li>
+        </ul>
+
+        <p class="note">Entropy is an estimate of how many guesses a perfect attacker would need if the characters were chosen uniformly at random. Real attackers use dictionaries, leaked lists and pattern rules, so treat this as a guide — not a guarantee.</p>
+      </section>
+
+      <!-- ---------- Tools ---------- -->
+      <section class="card" id="cardTools" aria-labelledby="toolsHeading">
+        <div class="card-head">
+          <h2 id="toolsHeading" class="card-title">Tools</h2>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Additional tools">
+          <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="true" tabindex="0">Compare</button>
+          <button type="button" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" tabindex="-1">History</button>
+          <button type="button" role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1">Export</button>
+          <button type="button" role="tab" id="tab-reminder" aria-controls="panel-reminder" aria-selected="false" tabindex="-1">Reminder</button>
+        </div>
+
+        <!-- Compare -->
+        <div role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" tabindex="0">
+          <div class="cmp-grid">
+            <div>
+              <label class="control-label" for="cmpA" style="font-size:.78rem">Password A</label>
+              <textarea class="text-input" id="cmpA" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste a password to compare"></textarea>
+            </div>
+            <div>
+              <label class="control-label" for="cmpB" style="font-size:.78rem">Password B</label>
+              <textarea class="text-input" id="cmpB" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste a second password"></textarea>
+            </div>
+          </div>
+          <div class="cmp-results" id="cmpResults">
+            <p class="hint">Type in both boxes to compare length, character variety, entropy and detected patterns. Nothing is sent anywhere.</p>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" tabindex="0" hidden>
+          <p class="hint" style="margin-bottom:10px">Session history is off by default and lives only in this tab's memory. It disappears when you close or reload the page.</p>
+          <div class="hist-list" id="historyList">
+            <div class="empty">History is empty. Turn it on under Privacy &amp; session, then generate.</div>
+          </div>
+          <button type="button" class="btn btn-sm" id="btnClearHistory" style="margin-top:10px">Clear history</button>
+        </div>
+
+        <!-- Export -->
+        <div role="tabpanel" id="panel-export" aria-labelledby="tab-export" tabindex="0" hidden>
+          <p class="hint" style="margin-bottom:10px">
+            <strong style="color:var(--warn)">Privacy warning.</strong> A downloaded file holds your passwords in plain text on your disk. Anyone with access to the file can read them. Download only if you need to, move the passwords into a password manager, then delete the file.
+          </p>
+          <button type="button" class="btn" id="btnDownload">Download current batch as .txt</button>
+          <p class="hint" id="downloadState">No batch generated yet.</p>
+        </div>
+
+        <!-- Reminder -->
+        <div role="tabpanel" id="panel-reminder" aria-labelledby="tab-reminder" tabindex="0" hidden>
+          <p class="hint" style="margin-bottom:10px">Set a local reminder for when this password should be changed. It is a note on this screen only — no notifications, no storage, no network.</p>
+          <div class="range-row">
+            <input type="number" class="num-input" id="expiryDays" min="1" max="365" step="1" value="90" aria-label="Days until the password should be changed" style="width:90px">
+            <button type="button" class="btn btn-sm" id="btnSetExpiry">Set reminder</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnClearExpiry">Clear</button>
+          </div>
+          <div id="expiryOut" class="hint" style="margin-top:10px">No reminder set.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= MOBILE TAB BAR ================= -->
+  <nav class="tabbar" aria-label="App sections">
+    <button type="button" data-tab-go="create" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5z"/></svg>
+      <span>Create</span>
+    </button>
+    <button type="button" data-tab-go="options">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2.1" fill="currentColor" stroke="none"/><circle cx="8" cy="18" r="2.1" fill="currentColor" stroke="none"/></svg>
+      <span>Options</span>
+    </button>
+    <button type="button" data-tab-go="tools">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+      <span>Tools</span>
+    </button>
+  </nav>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="app-footer">
+    <div class="footer-top">
+      <p><strong style="color:var(--text)">Everything happens locally.</strong> Passwords are generated with the Web Crypto API inside this page and are never sent, saved or logged.</p>
+      <div class="footer-links">
+        <button type="button" id="btnInstall" hidden>Install app</button>
+        <button type="button" id="linkSecurity">Security &amp; privacy</button>
+        <button type="button" id="linkRun">How to run locally</button>
+      </div>
+    </div>
+
+    <div class="docs" id="docsSecurity" hidden>
+      <div class="doc-block">
+        <h3 style="margin-top:0">How generation works</h3>
+        <ul>
+          <li>Randomness comes from <code>crypto.getRandomValues()</code>, the browser's cryptographically secure random number generator. <code>Math.random()</code> is never used.</li>
+          <li>Characters are chosen with rejection sampling, so every character in the pool is equally likely — no modulo bias.</li>
+          <li>Each batch is shuffled with a crypto-backed Fisher–Yates shuffle.</li>
+          <li>The full pool is de-duplicated, so no character is weighted twice.</li>
+        </ul>
+        <h3>What is stored</h3>
+        <ul>
+          <li>Generated passwords: nothing. They exist in page memory only and are gone on reload, reset or close.</li>
+          <li>Session history: memory only, off by default, never written to storage.</li>
+          <li><code>localStorage</code>: colour preferences only (theme, palette, custom colours). No passwords, no settings history, no identifiers.</li>
+          <li>No cookies, no analytics, no trackers, no third-party scripts, no network requests at all.</li>
+        </ul>
+        <h3>What this is not</h3>
+        <ul>
+          <li>This is a password <em>generator</em>, not an encrypted password vault or manager. It does not encrypt or store passwords.</li>
+          <li>Entropy figures are estimates. No password is "unbreakable".</li>
+          <li>Clipboard contents are visible to other apps on your device. Clear the clipboard after pasting.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="docs" id="docsRun" hidden>
+      <div class="doc-block">
+        <h3 style="margin-top:0">Run it locally</h3>
+        <ul>
+          <li>Save <code>index.html</code> anywhere and double-click it — it opens in your browser and works fully offline.</li>
+          <li>Prefer a local server? Run <code>python3 -m http.server 8000</code> in the folder, then open <code>http://localhost:8000/</code>.</li>
+          <li>No build step, no dependencies, no backend, no installation.</li>
+          <li>Clipboard access is most reliable on <code>localhost</code> or <code>https://</code>; on <code>file://</code> the app falls back to the legacy copy method automatically.</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="build-stamp" style="margin-top:16px">KeyForge v1.1.0 · build 2026-12-10 · offline · no dependencies</p>
+  </footer>
+</div>
+
+<!-- ================= APPEARANCE DIALOG ================= -->
+<dialog id="appearanceDialog" aria-labelledby="appearanceTitle">
+  <div class="dialog-head">
+    <h2 id="appearanceTitle">Appearance</h2>
+    <button type="button" class="dialog-close" id="closeAppearance" aria-label="Close appearance settings">&times;</button>
+  </div>
+  <div class="dialog-body">
+    <div>
+      <span class="control-label">Theme</span>
+      <div class="segmented" role="group" aria-label="Theme" id="dialogThemeGroup" style="width:100%;margin-top:8px">
+        <button type="button" data-theme-set="light" style="flex:1 1 0">Light</button>
+        <button type="button" data-theme-set="dark" style="flex:1 1 0">Dark</button>
+        <button type="button" data-theme-set="system" style="flex:1 1 0">System</button>
+      </div>
+    </div>
+
+    <div>
+      <span class="control-label">Colour palettes</span>
+      <div class="palette-grid" id="paletteGrid" style="margin-top:8px"></div>
+    </div>
+
+    <div>
+      <span class="control-label">Custom colours</span>
+      <div class="color-grid" style="margin-top:8px">
+        <label class="color-field">Accent <input type="color" id="colAccent" value="#5b8cff"></label>
+        <label class="color-field">Background <input type="color" id="colBg" value="#080d17"></label>
+        <label class="color-field">Text <input type="color" id="colText" value="#e9eefb"></label>
+        <label class="color-field">Buttons <input type="color" id="colBtn" value="#5b8cff"></label>
+      </div>
+      <p class="hint" id="contrastNote">Contrast: —</p>
+    </div>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="btnResetAppearance">Reset appearance</button>
+    <button type="button" class="btn btn-primary" id="btnCloseAppearance2">Done</button>
+  </div>
+</dialog>
+
+<!-- ================= CONFIRM DIALOG ================= -->
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <div class="dialog-head">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <button type="button" class="dialog-close" id="confirmClose" aria-label="Close">&times;</button>
+  </div>
+  <div class="dialog-body">
+    <p id="confirmText" style="font-size:.88rem;color:var(--muted)"></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="confirmCancel">Cancel</button>
+    <button type="button" class="btn btn-primary" id="confirmOk">Continue</button>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+<p class="sr-only" id="statusLive" role="status" aria-live="polite"></p>
+<script>
+(function () {
+  'use strict';
+
+  /* ==========================================================
+     1. Word list for passphrases (common, easy-to-type words)
+     ========================================================== */
+  const WORDLIST = [...new Set((
+    'able about above absorb accent across action active actor adapt admit adult after again agent agree ahead alarm album ' +
+    'alert alive allow almond alone along alpha amber amount anchor ancient angel angle animal answer anthem apple april apron ' +
+    'archer arctic arena argue arise armor aroma arrow artist ascent aspen assist atlas atom attend attic auburn audio august ' +
+    'author autumn avenue awake award aware axis azure bacon badge bagel bakery balance balcony ballad bamboo banana bandit banjo ' +
+    'banner barley barrel basil basin basket batch bath battery battle beach beacon beam bean bear beard beast beaver beetle ' +
+    'before begin behind being bell belly below belt bench berry beside better between beyond bicycle bike bill binary birch bird ' +
+    'birth biscuit bishop bison bitter black blade blanket blast blaze blend bless blind blink block bloom blossom blue bluff ' +
+    'blush board boat body boil bold bolt bone bonus book boost boot border borrow boss bottle bottom boulder bounce bound ' +
+    'bouquet bowl brace bracket brain brake branch brand brass brave bread break breath breeze brick bridge brief bright bring ' +
+    'brisk broad bronze brook broom brother brown brush bubble bucket budget buffalo build bulb bulk bull bundle bunny burden ' +
+    'burger burst bush butter button cabin cable cactus cage cake calm camel camera camp canal candle candy cane canoe canvas ' +
+    'canyon cape capital captain caramel carbon card career cargo carpet carrot carry cart carve case cash castle casual catch ' +
+    'cattle cause cave cedar ceiling celery cell cement census center cereal certain chain chair chalk chamber champion chance ' +
+    'change channel chapter charge charity charm chart chase cheap check cheese chef cherry chess chest chicken chief child ' +
+    'chili chill chimney chip choice choir choose chop church cider cinema circle circus citizen city civic civil claim clam ' +
+    'clamp clap clarify class claw clay clean clear clerk clever click client cliff climb clinic clip clock close cloth cloud ' +
+    'clover clown club clue cluster coach coal coast coat cobra cocoa coconut code coffee coin cold collar colony color column ' +
+    'comb combine comet comfort comic command comment common company compass complete complex concert concrete condition ' +
+    'conduct cone confer confirm connect consider contact contain content contest context control convert cook cookie cool ' +
+    'copper copy coral cord core cork corn corner correct cost cottage cotton couch cough council count country couple courage ' +
+    'course court cousin cover coyote cozy crab crack cradle craft crane crash crate crawl cream create credit creek crew ' +
+    'cricket crime crisp critic crop cross crowd crown crucial crude cruise crumb crush crystal cube cucumber culture curb cure ' +
+    'curious current curtain curve cushion custom cycle daily dairy daisy dance danger dare dark dart dash data date daughter ' +
+    'dawn deal dear debate debt decade decide deck declare decorate deep deer defend define degree delay deliver demand denim ' +
+    'dense dental deny depart depend deploy depth deputy derive desert design desk dessert detail detect develop device devote ' +
+    'diagram dial diamond diary dice diesel diet differ digital dignity dime dinner dinosaur direct dirt disc discover dish ' +
+    'dismiss display distance divide doctor document dodge dollar dolphin domain donate donkey donor door dose double dough ' +
+    'dove dozen draft dragon drain drama draw dream dress drift drill drink drive drop drum duck duet duke dull dusty duty ' +
+    'dwarf eagle early earn earth ease east easy echo economy edge edit educate effort eight either elbow elder elect element ' +
+    'elephant elevate eligible emerge emotion employ empty enable enact endless endorse enemy energy enforce engage engine ' +
+    'enjoy enlist enough enroll ensure enter entire entry envelope equal equip erase erode error erupt escape essay estate ' +
+    'eternal ethics evening event every evidence evolve exact example excess exchange excite exclude excuse execute exercise ' +
+    'exhaust exhibit exile exist exit exotic expand expect expire explain expose express extend extra fabric face facility ' +
+    'fact factor factory fade faint fair faith fall false fame family famous fancy fantasy farm fashion fast father fatigue ' +
+    'fault favor feature federal feed feel fellow fence festival fetch fever fiber fiction field figure file film filter ' +
+    'final find fine finger finish fire firm first fiscal fish fist fitness flag flame flash flat flavor flee flight flip ' +
+    'float flock floor flower fluid flute foam focus fog foil fold follow food foot force forest forget fork form fortune ' +
+    'forum forward fossil foster found fountain fragile frame frequent fresh friend fringe frog front frost frozen fruit ' +
+    'fuel funny furnace future gadget gain galaxy gallery game garage garden garlic gate gather gauge gaze gear gentle ' +
+    'genuine gesture ghost giant gift ginger giraffe girl give glad glance glass glide glimpse globe gloom glory glove glow ' +
+    'glue goal goat gold golden golf good goose gorilla gospel gossip govern gown grab grace grain grand grant grape graph ' +
+    'grasp grass gravity great green greet grid grief grill grin grip grocery ground group grove grow guard guess guest ' +
+    'guide guitar gulf habit hair half hall hammer hamster hand handle happy harbor hard harm harmony harvest hatch hazard ' +
+    'head health heart heat heavy hedge height hello helmet help herb herd hero hidden high hill hint hire history hobby ' +
+    'hockey hold hole holiday hollow home honest honey hood hope horizon horn horse hospital host hotel hour house hover ' +
+    'huge human humble humor hundred hungry hunt hurdle hurry hurt husband hybrid icon idea ideal identify idle ignore image ' +
+    'imagine imitate immune impact impose improve impulse inch include income increase index indoor infant inform inherit ' +
+    'initial inject injury inner innocent input inquiry insect inside inspire install instant instead insult intake interest ' +
+    'invest invite iron island isolate issue item ivory jacket jaguar jar jazz jealous jeans jelly jewel join joke journey ' +
+    'joy judge juice jump jungle junior junk jury justice kangaroo keen keep kernel kettle key kick kidney kind king kiss ' +
+    'kitchen kite kitten kiwi knee knife knock know label labor lace ladder lady lake lamb lamp land lane language lantern ' +
+    'laptop large laser last late laugh launch laundry lava lawn layer lazy lead leaf league lean learn lease leather leave ' +
+    'lecture ledge left legal legend lemon lend length lens leopard lesson letter level liberty library license life lift ' +
+    'light like limb lime limit line link lion liquid list listen little live lizard load loan lobby lobster local lock ' +
+    'lodge logic lonely long loop loose lord lose loss loud love loyal lucky luggage lumber lunar lunch lung luxury lyric ' +
+    'machine magic magnet maid mail main major make mammal manage mango mansion manual maple marble march margin marine ' +
+    'market marriage marsh mask mass master match material math matrix matter maximum maze meadow meal mean measure meat ' +
+    'mechanic medal media melody melon member memory mention menu mercy merge merit merry mesh message metal method middle ' +
+    'midnight milk mill mind mine minor mint minute mirror mission mist mixture mobile model modem modern modest modify ' +
+    'moment money monkey month moon moral morning mosaic mosquito mother motion motor mountain mouse mouth move movie ' +
+    'muffin mule muscle museum mushroom music mutual mystery myth nail name nation native nature near neck need negative ' +
+    'neglect neither nephew nerve nest network neutral never news next nice night noble noise nominee noodle noon normal ' +
+    'north nose notable note nothing notice novel nuclear number nurse nut oak obey object oblige obscure observe obtain ' +
+    'obvious occur ocean october offer office often olive omit once onion online only open opera opinion oppose option ' +
+    'orange orbit orchard order organ orient original orphan ostrich other outdoor outer output outside oval oven over ' +
+    'owner oxygen oyster ozone paddle page pair palace palm panda panel panic panther paper parade parent park parrot ' +
+    'part party pass patch path patient patrol pattern pause payment peace peach peak peanut pear peasant pelican pencil ' +
+    'people pepper perfect permit person phone photo phrase physical piano picnic picture piece pigeon pill pilot pink ' +
+    'pioneer pipe pistol pitch pizza place planet plastic plate play please pledge plenty plot plug plunge poem poet point ' +
+    'polar pole police pond pony pool popular portion position possible post potato pottery poverty powder power practice ' +
+    'praise predict prefer prepare present pretty prevent price pride primary print priority prison private prize problem ' +
+    'process produce profit program project promise promote proof property prosper protect proud prove provide public ' +
+    'pudding pull pulp pulse pumpkin punch pupil puppy purchase purity purple purpose purse push puzzle pyramid quality ' +
+    'quantum quarter queen query quest question quick quiet quilt quit quiz quote rabbit raccoon race rack radar radio ' +
+    'rail rain raise rally ramp ranch random range rapid rare rather raven razor ready real reason rebel rebuild recall ' +
+    'receive recipe record recycle reduce reflect reform refuse region regret regular reject relax release relief rely ' +
+    'remain remember remind remove render renew rent reopen repair repeat replace report require rescue resemble resist ' +
+    'resource response result retire retreat return reunion reveal review reward rhythm ribbon rice rich ride ridge rifle ' +
+    'right rigid ring riot ripple risk ritual rival river road roast robot robust rocket romance roof rookie room rose ' +
+    'rotate rough round route royal rubber rude rug rule runway rural saddle safe sail salad salmon salon salt salute ' +
+    'sample sand satisfy sauce sausage save scale scan scare scatter scene scheme school science scissors scorpion scout ' +
+    'scrap screen script scrub search season seat second secret section security seed seek segment select sell seminar ' +
+    'senior sense sentence series service session settle seven shadow shaft shallow share shed shell sheriff shield ' +
+    'shift shine ship shiver shock shoe shoot shop short shoulder shove shrimp shrug shuffle sibling sick side siege ' +
+    'sight sign silent silk silly silver similar simple since sing siren sister six size skate sketch ski skill skin ' +
+    'skirt skull slab slam sleep slender slice slide slight slim slogan slot slow small smart smile smoke smooth snack ' +
+    'snake snap sniff snow soap soccer social sock soda soft solar soldier solid solution solve someone song soon sorry ' +
+    'sort soul sound soup source south space spare spatial spawn speak special speed spell spend sphere spice spider ' +
+    'spike spin spirit split spoil sponsor spoon sport spot spray spread spring square squeeze squirrel stable stadium ' +
+    'staff stage stairs stamp stand start state stay steak steal steam steel stem step stereo stick still sting stock ' +
+    'stomach stone stool story stove strategy street strike strong struggle student stuff stumble style subject submit ' +
+    'subway success sudden suffer sugar suggest suit summer sunny sunset super supply supreme sure surface surge ' +
+    'surprise surround survey suspect sustain swallow swamp swap swarm swear sweet swift swim swing switch sword symbol ' +
+    'symptom syrup system table tackle tail talent talk tall tank tape target task taste tattoo taxi teach team tell ' +
+    'tenant tennis tent term test text thank theme theory there thing think thought three thrive throw thumb thunder ' +
+    'ticket tide tiger tilt timber time tiny tired tissue title toast today toddler together toilet token tomato ' +
+    'tomorrow tone tongue tonight tool tooth topic torch tornado tortoise toss total tourist toward tower town track ' +
+    'trade traffic tragic train transfer trap trash travel tray treat tree trend trial tribe trick trigger trim trip ' +
+    'trophy trouble truck true truly trumpet trust truth tube tuition tumble tuna tunnel turkey turn turtle twelve ' +
+    'twenty twice twin twist type typical umbrella unable unaware uncle uncover under undo unfair unfold unhappy ' +
+    'uniform unique unit universe unknown unlock until unusual unveil update upgrade uphold upon upper upset urban ' +
+    'urge usage useful usual utility vacant vacuum vague valid valley valve vanish vapor various vast vault vehicle ' +
+    'velvet vendor venture venue verb verify version vessel veteran viable vibrant victory video view village vintage ' +
+    'violin virtual virus visible vision visit visual vital vivid vocal voice void volcano volume vote voyage wage ' +
+    'wagon wait walk wall walnut want warfare warm warrior wash wasp waste water wave wealth weapon wear weasel ' +
+    'weather wedding weekend welcome west whale wheat wheel whip whisper wide width wild window wine wing winner ' +
+    'winter wire wisdom wise wish witness wolf woman wonder wood wool word work world worry worth wrap wreck wrestle ' +
+    'wrist write wrong yard year yellow young youth zebra zero zone'
+  ).split(/\s+/).filter(Boolean))];
+
+  const WORD_SET = new Set(WORDLIST);
+
+  /* ==========================================================
+     2. Constants
+     ========================================================== */
+  const CHARS = {
+    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    lower: 'abcdefghijklmnopqrstuvwxyz',
+    digits: '0123456789',
+    symbols: '!@#$%^&*()-_=+[]{};:,.?/'
+  };
+  const AMBIGUOUS = 'O0Il1|`';
+  const CONSONANTS = 'bcdfghjkmnprstvwz';
+  const VOWELS = 'aeiou';
+
+  const COMMON = new Set([
+    'password', 'passw0rd', '123456', '12345678', '123456789', '1234567890', 'qwerty', 'qwertyuiop',
+    'abc123', 'letmein', 'welcome', 'monkey', 'dragon', 'football', 'baseball', 'sunshine', 'princess',
+    'admin', 'iloveyou', 'trustno1', 'master', 'shadow', 'superman', 'batman', 'starwars', 'whatever',
+    'freedom', 'computer', 'internet', 'michael', 'jennifer', 'hunter', 'soccer', 'hockey', 'killer',
+    'summer', 'winter', 'spring', 'autumn', 'hello', 'changeme', 'secret', 'login', 'welcome1', 'pass1234'
+  ]);
+  const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
+
+  const LIMITS = { minLength: 4, maxLength: 128, minQty: 1, maxQty: 50, minWords: 3, maxWords: 10 };
+
+  /* ==========================================================
+     3. Cryptographically secure RNG (unbiased)
+     ========================================================== */
+  const cryptoOk = !!(window.crypto && typeof window.crypto.getRandomValues === 'function');
+
+  const rng = (function () {
+    const buffer = new Uint32Array(256);
+    let cursor = buffer.length;
+
+    function refill() {
+      window.crypto.getRandomValues(buffer);
+      cursor = 0;
+    }
+    function next32() {
+      if (cursor >= buffer.length) refill();
+      return buffer[cursor++];
+    }
+    /** Uniform integer in [0, max) with rejection sampling — no modulo bias. */
+    function int(max) {
+      if (!Number.isFinite(max) || max <= 0) throw new Error('Invalid range for random selection.');
+      if (max === 1) return 0;
+      const range = 4294967296;
+      const limit = Math.floor(range / max) * max;
+      let x;
+      do { x = next32(); } while (x >= limit);
+      return x % max;
+    }
+    function pick(str) { return str.charAt(int(str.length)); }
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = int(i + 1);
+        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      }
+      return arr;
+    }
+    return { int, pick, shuffle };
+  })();
+
+  /* ==========================================================
+     4. State
+     ========================================================== */
+  const STORAGE_KEY = 'keyforge.appearance';
+
+  const DEFAULTS = {
+    length: 16,
+    quantity: 1,
+    mode: 'random',
+    upper: true,
+    lower: true,
+    digits: true,
+    symbols: true,
+    ambiguous: false,
+    unique: false,
+    requireEach: true,
+    customSymbols: CHARS.symbols,
+    words: 5,
+    separator: '-',
+    capWords: true,
+    addNumber: false,
+    history: false,
+    clearClip: true,
+    revealed: true
+  };
+
+  const state = Object.assign({}, DEFAULTS, {
+    passwords: [],
+    selected: 0,
+    historyItems: [],
+    expiry: null,
+    appearance: loadAppearance()
+  });
+
+  let uid = 0;
+  let clipboardTimer = null;
+
+  /* ==========================================================
+     5. Element cache
+     ========================================================== */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+
+  const els = {
+    root: document.documentElement,
+    pwOut: $('#passwordOut'),
+    meter: $('#meter'),
+    meterFill: $('#meterFill'),
+    chipStrength: $('#chipStrength'),
+    chipEntropy: $('#chipEntropy'),
+    chipLength: $('#chipLength'),
+    btnGenerate: $('#btnGenerate'),
+    btnCopy: $('#btnCopy'),
+    btnReveal: $('#btnReveal'),
+    btnRegen: $('#btnRegen'),
+    btnReset: $('#btnReset'),
+    batchCard: $('#batchCard'),
+    batchList: $('#batchList'),
+    batchHint: $('#batchHint'),
+    modeGroup: $('#modeGroup'),
+    modeHint: $('#modeHint'),
+    lengthBlock: $('#lengthBlock'),
+    lengthRange: $('#lengthRange'),
+    lengthNumber: $('#lengthNumber'),
+    lengthOut: $('#lengthOut'),
+    lengthPresets: $('#lengthPresets'),
+    passphraseBlock: $('#passphraseBlock'),
+    wordRange: $('#wordRange'),
+    wordNumber: $('#wordNumber'),
+    wordOut: $('#wordOut'),
+    separator: $('#separator'),
+    capWords: $('#capWords'),
+    addNumber: $('#addNumber'),
+    qtyRange: $('#qtyRange'),
+    qtyNumber: $('#qtyNumber'),
+    qtyOut: $('#qtyOut'),
+    typesBlock: $('#typesBlock'),
+    chkUpper: $('#chkUpper'),
+    chkLower: $('#chkLower'),
+    chkDigits: $('#chkDigits'),
+    chkSymbols: $('#chkSymbols'),
+    presetsBlock: $('#presetsBlock'),
+    quickPresets: $('#quickPresets'),
+    advAmbiguous: $('#advAmbiguous'),
+    advUnique: $('#advUnique'),
+    advRequireEach: $('#advRequireEach'),
+    customSymbols: $('#customSymbols'),
+    chkClearClip: $('#chkClearClip'),
+    chkHistory: $('#chkHistory'),
+    scoreBadge: $('#scoreBadge'),
+    strengthLabel: $('#strengthLabel'),
+    strengthSub: $('#strengthSub'),
+    strengthMode: $('#strengthMode'),
+    stEntropy: $('#stEntropy'),
+    stLength: $('#stLength'),
+    stCats: $('#stCats'),
+    recList: $('#recList'),
+    historyList: $('#historyList'),
+    btnClearHistory: $('#btnClearHistory'),
+    btnDownload: $('#btnDownload'),
+    downloadState: $('#downloadState'),
+    cmpA: $('#cmpA'),
+    cmpB: $('#cmpB'),
+    cmpResults: $('#cmpResults'),
+    expiryDays: $('#expiryDays'),
+    btnSetExpiry: $('#btnSetExpiry'),
+    btnClearExpiry: $('#btnClearExpiry'),
+    expiryOut: $('#expiryOut'),
+    appearanceDialog: $('#appearanceDialog'),
+    paletteGrid: $('#paletteGrid'),
+    colAccent: $('#colAccent'),
+    colBg: $('#colBg'),
+    colText: $('#colText'),
+    colBtn: $('#colBtn'),
+    contrastNote: $('#contrastNote'),
+    confirmDialog: $('#confirmDialog'),
+    confirmTitle: $('#confirmTitle'),
+    confirmText: $('#confirmText'),
+    confirmOk: $('#confirmOk'),
+    confirmCancel: $('#confirmCancel'),
+    confirmClose: $('#confirmClose'),
+    toasts: $('#toasts'),
+    statusLive: $('#statusLive'),
+    docsSecurity: $('#docsSecurity'),
+    docsRun: $('#docsRun'),
+    btnInstall: $('#btnInstall'),
+    themeColorMeta: document.querySelector('meta[name="theme-color"]')
+  };
+
+  /* ==========================================================
+     6. Small utilities
+     ========================================================== */
+  function toast(message, type) {
+    const node = document.createElement('div');
+    node.className = 'toast' + (type ? ' ' + type : '');
+    node.textContent = message;
+    els.toasts.appendChild(node);
+    window.setTimeout(function () {
+      node.style.transition = 'opacity .25s ease';
+      node.style.opacity = '0';
+      window.setTimeout(function () { node.remove(); }, 260);
+    }, 2800);
+  }
+
+  function announce(message) { els.statusLive.textContent = message; }
+
+  function hexToRgb(hex) {
+    let h = String(hex).replace('#', '').trim();
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    if (Number.isNaN(n)) return { r: 0, g: 0, b: 0 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  function rgbToHex(c) {
+    const f = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return '#' + f(c.r) + f(c.g) + f(c.b);
+  }
+  function mixHex(a, b, t) {
+    const A = hexToRgb(a), B = hexToRgb(b);
+    return rgbToHex({ r: A.r + (B.r - A.r) * t, g: A.g + (B.g - A.g) * t, b: A.b + (B.b - A.b) * t });
+  }
+  function luminance(hex) {
+    const c = hexToRgb(hex);
+    const ch = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  }
+  function contrastRatio(a, b) {
+    const l1 = luminance(a), l2 = luminance(b);
+    const hi = Math.max(l1, l2), lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  function rgba(hex, alpha) {
+    const c = hexToRgb(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + alpha + ')';
+  }
+  function bestTextOn(bg) {
+    return contrastRatio(bg, '#ffffff') >= contrastRatio(bg, '#0b1220') ? '#ffffff' : '#0b1220';
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* ==========================================================
+     7. Appearance / theming
+     ========================================================== */
+  const THEMES = {
+    dark: { bg: '#080d17', text: '#e9eefb', accent: '#5b8cff', btn: '#5b8cff' },
+    light: { bg: '#f3f6fc', text: '#0e1a2d', accent: '#2563eb', btn: '#2563eb' }
+  };
+
+  const PALETTES = [
+    { id: 'midnight', name: 'Midnight Blue', theme: 'dark', accent: '#5b8cff', bg: '#080d17', text: '#e9eefb', btn: '#5b8cff' },
+    { id: 'emerald', name: 'Emerald Green', theme: 'dark', accent: '#2ee6a8', bg: '#05130f', text: '#e6fff6', btn: '#19b98a' },
+    { id: 'galaxy', name: 'Purple Galaxy', theme: 'dark', accent: '#a78bfa', bg: '#100a1e', text: '#efe9ff', btn: '#8b5cf6' },
+    { id: 'ocean', name: 'Ocean Blue', theme: 'light', accent: '#0284c7', bg: '#f0f8ff', text: '#082f49', btn: '#0284c7' },
+    { id: 'grey', name: 'Minimal Grey', theme: 'light', accent: '#4b5563', bg: '#f6f7f9', text: '#111827', btn: '#374151' },
+    { id: 'rose', name: 'Rose Pink', theme: 'light', accent: '#e11d63', bg: '#fff5f8', text: '#3f0d21', btn: '#e11d63' },
+    { id: 'sunset', name: 'Sunset Orange', theme: 'dark', accent: '#fb923c', bg: '#190d06', text: '#ffece0', btn: '#f97316' },
+    { id: 'neon', name: 'Cyber Neon', theme: 'dark', accent: '#00ffd0', bg: '#04080b', text: '#e6fffb', btn: '#00c9a7' }
+  ];
+
+  function loadAppearance() {
+    const fallback = { theme: 'system', custom: null, paletteId: 'midnight' };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return fallback;
+      return {
+        theme: ['light', 'dark', 'system'].indexOf(parsed.theme) >= 0 ? parsed.theme : 'system',
+        custom: parsed.custom && typeof parsed.custom === 'object' ? parsed.custom : null,
+        paletteId: typeof parsed.paletteId === 'string' ? parsed.paletteId : null
+      };
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  function saveAppearance() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        theme: state.appearance.theme,
+        custom: state.appearance.custom,
+        paletteId: state.appearance.paletteId
+      }));
+    } catch (err) { /* storage may be blocked; appearance simply will not persist */ }
+  }
+
+  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function resolvedTheme() {
+    const pref = state.appearance.theme;
+    if (pref === 'light' || pref === 'dark') return pref;
+    return darkQuery && darkQuery.matches ? 'dark' : 'light';
+  }
+
+  function applyAppearance() {
+    const mode = resolvedTheme();
+    const base = THEMES[mode];
+    const custom = state.appearance.custom || {};
+    const bg = custom.bg || base.bg;
+    const text = custom.text || base.text;
+    const accent = custom.accent || base.accent;
+    const btn = custom.btn || base.btn;
+
+    const isDark = luminance(bg) < 0.35;
+    const surface = mixHex(bg, '#ffffff', isDark ? 0.07 : 0.78);
+    const surface2 = mixHex(surface, text, isDark ? 0.07 : 0.05);
+    const border = mixHex(bg, text, isDark ? 0.17 : 0.12);
+    const muted = mixHex(text, bg, 0.42);
+
+    els.root.setAttribute('data-theme', mode);
+    const s = els.root.style;
+    s.setProperty('--bg', bg);
+    s.setProperty('--text', text);
+    s.setProperty('--accent', accent);
+    s.setProperty('--accent-ink', bestTextOn(accent));
+    s.setProperty('--accent-weak', rgba(accent, isDark ? 0.16 : 0.11));
+    s.setProperty('--btn-bg', btn);
+    s.setProperty('--btn-text', bestTextOn(btn));
+    s.setProperty('--surface', surface);
+    s.setProperty('--surface-2', surface2);
+    s.setProperty('--border', border);
+    s.setProperty('--muted', muted);
+
+    // Reflect state in the controls
+    $$('[data-theme-set]').forEach(function (b) {
+      const active = b.getAttribute('data-theme-set') === state.appearance.theme;
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    $$('.palette').forEach(function (p) {
+      p.setAttribute('aria-pressed', p.dataset.palette === state.appearance.paletteId ? 'true' : 'false');
+    });
+    els.colAccent.value = accent;
+    els.colBg.value = bg;
+    els.colText.value = text;
+    els.colBtn.value = btn;
+
+    if (els.themeColorMeta) els.themeColorMeta.setAttribute('content', bg);
+
+    const ratio = contrastRatio(text, bg);
+    let grade = 'fails WCAG AA';
+    if (ratio >= 7) grade = 'AAA';
+    else if (ratio >= 4.5) grade = 'AA';
+    els.contrastNote.textContent = 'Text on background: ' + ratio.toFixed(1) + ':1 (' + grade + ')';
+    els.contrastNote.className = ratio >= 4.5 ? 'hint' : 'hint warn';
+  }
+
+  function buildPalettes() {
+    els.paletteGrid.innerHTML = '';
+    PALETTES.forEach(function (p) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'palette';
+      btn.dataset.palette = p.id;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', p.name + ' palette');
+
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      [p.bg, p.accent, p.btn, p.text].forEach(function (color) {
+        const dot = document.createElement('span');
+        dot.style.background = color;
+        dot.style.border = '1px solid rgba(128,128,128,.35)';
+        sw.appendChild(dot);
+      });
+
+      const name = document.createElement('span');
+      name.className = 'p-name';
+      name.textContent = p.name;
+
+      btn.appendChild(sw);
+      btn.appendChild(name);
+      btn.addEventListener('click', function () { applyPalette(p); });
+      els.paletteGrid.appendChild(btn);
+    });
+  }
+
+  function applyPalette(p) {
+    state.appearance.theme = p.theme;
+    state.appearance.custom = { accent: p.accent, bg: p.bg, text: p.text, btn: p.btn };
+    state.appearance.paletteId = p.id;
+    applyAppearance();
+    saveAppearance();
+    toast(p.name + ' palette applied.', 'info');
+  }
+
+  function setTheme(pref) {
+    state.appearance.theme = pref;
+    state.appearance.custom = null;
+    state.appearance.paletteId = null;
+    applyAppearance();
+    saveAppearance();
+  }
+
+  /* ==========================================================
+     8. Password generation
+     ========================================================== */
+  function cleanChars(str) {
+    let out = String(str || '').replace(/\s+/g, '');
+    const seen = new Set();
+    let result = '';
+    for (const ch of out) {
+      if (state.ambiguous && AMBIGUOUS.indexOf(ch) >= 0) continue;
+      if (seen.has(ch)) continue;
+      seen.add(ch);
+      result += ch;
+    }
+    return result;
+  }
+
+  function categories() {
+    const list = [];
+    if (state.upper) list.push({ key: 'upper', label: 'Uppercase', chars: CHARS.upper });
+    if (state.lower) list.push({ key: 'lower', label: 'Lowercase', chars: CHARS.lower });
+    if (state.digits) list.push({ key: 'digits', label: 'Numbers', chars: CHARS.digits });
+    if (state.symbols) list.push({ key: 'symbols', label: 'Symbols', chars: String(state.customSymbols || '') });
+    return list;
+  }
+
+  function activeCategories() {
+    return categories()
+      .map(function (c) { return { key: c.key, label: c.label, chars: cleanChars(c.chars) }; })
+      .filter(function (c) { return c.chars.length > 0; });
+  }
+
+  function makeRandom() {
+    const cats = activeCategories();
+    if (!cats.length) {
+      if (state.symbols && !cleanChars(state.customSymbols)) {
+        throw new Error('Your custom symbol set is empty. Add at least one special character.');
+      }
+      throw new Error('Select at least one character type to generate a password.');
+    }
+
+    const pool = Array.from(new Set(cats.map(function (c) { return c.chars; }).join(''))).join('');
+    const len = state.length;
+
+    if (state.requireEach && cats.length > len) {
+      throw new Error('Length ' + len + ' is shorter than the ' + cats.length + ' character types you require.');
+    }
+    if (state.unique && pool.length < len) {
+      throw new Error('Unique-character mode needs ' + len + ' different characters, but only ' + pool.length + ' are available. Lower the length or add character types.');
+    }
+
+    const chars = [];
+    if (state.requireEach) {
+      cats.forEach(function (c) { chars.push(rng.pick(c.chars)); });
+    }
+    while (chars.length < len) {
+      if (state.unique) {
+        const used = new Set(chars);
+        const remaining = Array.from(pool).filter(function (c) { return !used.has(c); });
+        if (!remaining.length) throw new Error('Not enough unique characters for that length.');
+        chars.push(remaining[rng.int(remaining.length)]);
+      } else {
+        chars.push(pool.charAt(rng.int(pool.length)));
+      }
+    }
+    rng.shuffle(chars);
+
+    return {
+      value: chars.join(''),
+      ctx: { mode: 'random', poolSize: pool.length, categories: cats.map(function (c) { return c.key; }) }
+    };
+  }
+
+  function makePronounceable() {
+    if (!state.upper && !state.lower) {
+      throw new Error('Pronounceable passwords need letters. Enable uppercase or lowercase.');
+    }
+    const len = state.length;
+    const extras = [];
+    let extraBits = 0;
+
+    if (state.digits) {
+      const digits = cleanChars(CHARS.digits);
+      if (digits) { extras.push(rng.pick(digits)); extraBits += Math.log2(digits.length); }
+    }
+    if (state.symbols) {
+      const syms = cleanChars(state.customSymbols);
+      if (!syms) throw new Error('Your custom symbol set is empty. Add at least one special character.');
+      extras.push(rng.pick(syms));
+      extraBits += Math.log2(syms.length);
+    }
+
+    let consonants = CONSONANTS;
+    let vowels = VOWELS;
+    if (state.ambiguous) {
+      consonants = consonants.split('').filter(function (c) { return AMBIGUOUS.indexOf(c) < 0; }).join('');
+      vowels = vowels.split('').filter(function (c) { return AMBIGUOUS.indexOf(c) < 0; }).join('');
+    }
+
+    const baseLen = Math.max(2, len - extras.length);
+    const letters = [];
+    let useConsonant = true;
+    while (letters.length < baseLen) {
+      letters.push(useConsonant ? rng.pick(consonants) : rng.pick(vowels));
+      useConsonant = !useConsonant;
+    }
+
+    const all = letters.concat(extras);
+    rng.shuffle(all);
+
+    let value = all.join('');
+    if (state.upper && !state.lower) value = value.toUpperCase();
+    else if (!state.upper && state.lower) value = value.toLowerCase();
+    else value = value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+
+    return {
+      value: value,
+      ctx: {
+        mode: 'pronounceable',
+        syllables: Math.ceil(baseLen / 2),
+        extraBits: extraBits,
+        categories: (state.upper || state.lower) ? ['upper', 'lower'].filter(function (k) {
+          return k === 'upper' ? state.upper : state.lower;
+        }) : []
+      }
+    };
+  }
+
+  function makePassphrase() {
+    const count = state.words;
+    const sep = String(state.separator === undefined ? '-' : state.separator).slice(0, 3);
+    const words = [];
+    for (let i = 0; i < count; i++) {
+      let w = WORDLIST[rng.int(WORDLIST.length)];
+      if (state.capWords) w = w.charAt(0).toUpperCase() + w.slice(1);
+      words.push(w);
+    }
+    let value = words.join(sep);
+    let extraBits = 0;
+    if (state.addNumber) {
+      const n = 10 + rng.int(90);
+      value += sep + n;
+      extraBits = Math.log2(90);
+    }
+    return {
+      value: value,
+      ctx: {
+        mode: 'passphrase',
+        words: count,
+        listSize: WORDLIST.length,
+        extraBits: extraBits,
+        categories: ['lower'].concat(state.capWords ? ['upper'] : []).concat(state.addNumber ? ['digits'] : [])
+      }
+    };
+  }
+
+  function makeOne() {
+    if (!cryptoOk) throw new Error('This browser does not expose crypto.getRandomValues(). A secure password cannot be generated.');
+    let result;
+    if (state.mode === 'passphrase') result = makePassphrase();
+    else if (state.mode === 'pronounceable') result = makePronounceable();
+    else result = makeRandom();
+    return { id: ++uid, value: result.value, ctx: result.ctx };
+  }
+
+  function generateBatch(auto) {
+    try {
+      const list = [];
+      for (let i = 0; i < state.quantity; i++) list.push(makeOne());
+      state.passwords = list;
+      state.selected = 0;
+      if (state.history) list.forEach(pushHistory);
+      renderAll();
+      if (!auto) {
+        focusCreateScreen();
+        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { /* unsupported */ } }
+      }
+      announce('Generated ' + list.length + (list.length === 1 ? ' password' : ' passwords') + '.');
+    } catch (err) {
+      toast(err.message || 'Could not generate a password.', 'error');
+    }
+  }
+
+  function regenerateOne(id) {
+    const idx = state.passwords.findIndex(function (p) { return p.id === id; });
+    if (idx < 0) return;
+    try {
+      const fresh = makeOne();
+      fresh.id = state.passwords[idx].id;
+      state.passwords[idx] = fresh;
+      if (state.history) pushHistory(fresh);
+      renderAll();
+      announce('Password regenerated.');
+    } catch (err) {
+      toast(err.message || 'Could not regenerate.', 'error');
+    }
+  }
+
+  function regenerateSelected() {
+    const current = state.passwords[state.selected];
+    if (!current) { generateBatch(); return; }
+    regenerateOne(current.id);
+  }
+
+  /* ==========================================================
+     9. Strength analysis
+     ========================================================== */
+  const LEVELS = ['Very Weak', 'Weak', 'Moderate', 'Strong', 'Very Strong'];
+
+  function sequenceRuns(str) {
+    let runs = 0;
+    for (let i = 0; i + 2 < str.length; i++) {
+      const a = str.charCodeAt(i), b = str.charCodeAt(i + 1), c = str.charCodeAt(i + 2);
+      if ((b - a === 1 && c - b === 1) || (a - b === 1 && b - c === 1)) runs++;
+    }
+    return runs;
+  }
+
+  function analyse(value, ctx) {
+    ctx = ctx || { mode: 'random' };
+    const chars = Array.from(value || '');
+    const len = chars.length;
+
+    const present = {
+      lower: /[a-z]/.test(value || ''),
+      upper: /[A-Z]/.test(value || ''),
+      digits: /[0-9]/.test(value || ''),
+      symbols: /[^A-Za-z0-9]/.test(value || '')
+    };
+    const observedPool = (present.lower ? 26 : 0) + (present.upper ? 26 : 0) +
+      (present.digits ? 10 : 0) + (present.symbols ? 26 : 0);
+
+    let raw;
+    if (ctx.mode === 'passphrase') {
+      raw = (ctx.words || 0) * Math.log2(ctx.listSize || 2) + (ctx.extraBits || 0);
+    } else if (ctx.mode === 'pronounceable') {
+      raw = (ctx.syllables || 0) * Math.log2(CONSONANTS.length * VOWELS.length) + (ctx.extraBits || 0);
+    } else {
+      const pool = ctx.poolSize || observedPool || 2;
+      raw = len * Math.log2(Math.max(pool, 2));
+    }
+
+    const findings = [];
+    let penalty = 0;
+
+    if (len > 0) {
+      // Repeated characters — only meaningful for uniform random output.
+      // Passphrases and pronounceable strings repeat letters by design.
+      if (ctx.mode === 'random') {
+        const freq = Object.create(null);
+        for (const ch of chars) freq[ch] = (freq[ch] || 0) + 1;
+        const values = Object.keys(freq).map(function (k) { return freq[k]; });
+        const maxRepeat = Math.max.apply(null, values);
+        const extrasCount = values.reduce(function (a, b) { return a + (b - 1); }, 0);
+        if (extrasCount > 0) {
+          penalty += Math.min(extrasCount * 1.5, raw * 0.45);
+          if (maxRepeat >= 3) findings.push({ key: 'repeats', label: 'Repeated characters' });
+        }
+      }
+
+      // Sequential runs (abc, 321 ...)
+      const runs = sequenceRuns(value);
+      if (runs > 0) {
+        penalty += Math.min(runs * 4, raw * 0.5);
+        findings.push({ key: 'sequence', label: 'Sequential pattern' });
+      }
+
+      // Keyboard rows
+      const lowerVal = value.toLowerCase();
+      for (const row of KEY_ROWS) {
+        if (lowerVal.indexOf(row.slice(0, 4)) >= 0) {
+          penalty += Math.min(12, raw * 0.5);
+          findings.push({ key: 'keyboard', label: 'Keyboard pattern' });
+          break;
+        }
+      }
+
+      // Years
+      if (/(19|20)\d{2}/.test(value)) {
+        penalty += 6;
+        findings.push({ key: 'year', label: 'Year pattern' });
+      }
+
+      // Common passwords and predictable substitutions
+      const normalised = lowerVal
+        .replace(/[0@]/g, 'o')
+        .replace(/[1!|]/g, 'l')
+        .replace(/3/g, 'e')
+        .replace(/[$5]/g, 's')
+        .replace(/7/g, 't');
+
+      // Letters only, so "password123" and "p@ssw0rd" are still caught.
+      const alphaOnly = lowerVal.replace(/[^a-z]/g, '');
+      const deLeet = function (atChar, oneChar) {
+        return lowerVal
+          .replace(/@/g, atChar)
+          .replace(/[1!|]/g, oneChar)
+          .replace(/4/g, 'a')
+          .replace(/0/g, 'o')
+          .replace(/3/g, 'e')
+          .replace(/[$5]/g, 's')
+          .replace(/7/g, 't')
+          .replace(/8/g, 'b');
+      };
+      const normA = deLeet('a', 'l');
+      const normB = deLeet('o', 'i');
+      const normAlphaA = normA.replace(/[^a-z]/g, '');
+      const normAlphaB = normB.replace(/[^a-z]/g, '');
+      const isCommonPlain = COMMON.has(lowerVal) || (alphaOnly.length > 0 && COMMON.has(alphaOnly));
+      const isCommonSub = alphaOnly.length > 0 && [normAlphaA, normAlphaB].some(function (n) {
+        return n && n !== alphaOnly && COMMON.has(n);
+      });
+
+      if (isCommonPlain) {
+        penalty = Math.max(penalty, raw - 6);
+        findings.push({ key: 'common', label: 'Common password' });
+      } else if (isCommonSub) {
+        penalty = Math.max(penalty, raw - 6);
+        findings.push({ key: 'substitution', label: 'Predictable substitutions' });
+      } else if (alphaOnly.length >= 4 && WORD_SET.has(alphaOnly)) {
+        // A single dictionary word, with or without digits around it.
+        penalty += Math.min(12, raw * 0.5);
+        findings.push({ key: 'word', label: 'Dictionary word' });
+      }
+    }
+
+    const effective = Math.max(0, raw - penalty);
+
+    let level;
+    if (effective < 28) level = 0;
+    else if (effective < 45) level = 1;
+    else if (effective < 65) level = 2;
+    else if (effective < 90) level = 3;
+    else level = 4;
+
+    if (len > 0) {
+      if (len < 6) level = Math.min(level, 0);
+      else if (len < 8) level = Math.min(level, 1);
+      else if (len < 12 && ctx.mode !== 'passphrase') level = Math.min(level, 3);
+    } else {
+      level = 0;
+    }
+
+    // Recommendations
+    const recs = [];
+    if (len === 0) {
+      recs.push({ text: 'Generate a password to see how it scores.', cls: '' });
+    } else {
+      if (ctx.mode === 'passphrase') {
+        if ((ctx.words || 0) < 5) recs.push({ text: 'Use at least 5 words in a passphrase.', cls: 'warn' });
+      } else if (len < 12) {
+        recs.push({ text: 'Aim for 12–16 characters or more for important accounts.', cls: 'warn' });
+      }
+      const variety = [present.lower, present.upper, present.digits, present.symbols].filter(Boolean).length;
+      if (ctx.mode !== 'passphrase' && variety < 3) {
+        recs.push({ text: 'Mix uppercase, lowercase, numbers and symbols.', cls: 'warn' });
+      }
+      if (findings.some(function (f) { return f.key === 'repeats'; })) {
+        recs.push({ text: 'Avoid repeating the same character several times.', cls: 'warn' });
+      }
+      if (findings.some(function (f) { return f.key === 'sequence' || f.key === 'keyboard'; })) {
+        recs.push({ text: 'Avoid sequences like abc, 1234 or qwerty.', cls: 'warn' });
+      }
+      if (findings.some(function (f) { return f.key === 'common' || f.key === 'substitution'; })) {
+        recs.push({ text: 'This looks like a well-known password pattern — pick something unrelated.', cls: 'bad' });
+      }
+      if (findings.some(function (f) { return f.key === 'year'; })) {
+        recs.push({ text: 'Years are easy to guess; drop them from passwords.', cls: 'warn' });
+      }
+      if (level >= 3) {
+        recs.push({ text: 'Good length and variety. Never reuse it on another site.', cls: 'ok' });
+      }
+      recs.push({ text: 'Store it in a password manager rather than memorising it.', cls: '' });
+    }
+
+    return {
+      length: len,
+      rawEntropy: raw,
+      entropy: effective,
+      penalty: penalty,
+      level: level,
+      label: LEVELS[level],
+      present: present,
+      findings: findings,
+      recommendations: recs
+    };
+  }
+
+  /* ==========================================================
+     10. Rendering
+     ========================================================== */
+  function currentPassword() {
+    return state.passwords[state.selected] || null;
+  }
+
+  function maskFor(value) {
+    const n = Math.min(Array.from(value).length, 64);
+    return '•'.repeat(Math.max(n, 1));
+  }
+
+  function renderDisplay() {
+    const p = currentPassword();
+    if (!p) {
+      els.pwOut.textContent = 'Press Generate to create a password';
+      els.pwOut.className = 'pw-text is-empty';
+      els.btnCopy.disabled = true;
+      return;
+    }
+    els.btnCopy.disabled = false;
+    if (state.revealed) {
+      els.pwOut.textContent = p.value;
+      els.pwOut.className = 'pw-text';
+    } else {
+      els.pwOut.textContent = maskFor(p.value);
+      els.pwOut.className = 'pw-text is-masked';
+    }
+    els.btnReveal.setAttribute('aria-pressed', state.revealed ? 'true' : 'false');
+    els.btnReveal.setAttribute('aria-label', state.revealed ? 'Hide password' : 'Show password');
+  }
+
+  function renderBatch() {
+    const show = state.passwords.length > 1;
+    els.batchCard.hidden = !show;
+    els.batchList.innerHTML = '';
+    if (!show) return;
+
+    els.batchHint.textContent = state.passwords.length + ' passwords · click a row to feature it above';
+
+    state.passwords.forEach(function (p, i) {
+      const row = document.createElement('div');
+      row.className = 'pw-row' + (i === state.selected ? ' is-selected' : '');
+      row.dataset.id = String(p.id);
+
+      const idx = document.createElement('span');
+      idx.className = 'idx';
+      idx.textContent = String(i + 1).padStart(2, '0');
+
+      const val = document.createElement('span');
+      val.className = 'val';
+      val.textContent = state.revealed ? p.value : maskFor(p.value);
+
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'mini';
+      copy.textContent = 'Copy';
+      copy.dataset.act = 'copy';
+      copy.setAttribute('aria-label', 'Copy password ' + (i + 1));
+
+      const regen = document.createElement('button');
+      regen.type = 'button';
+      regen.className = 'mini';
+      regen.textContent = '↻';
+      regen.dataset.act = 'regen';
+      regen.setAttribute('aria-label', 'Regenerate password ' + (i + 1));
+      regen.title = 'Regenerate this password';
+
+      row.appendChild(idx);
+      row.appendChild(val);
+      row.appendChild(copy);
+      row.appendChild(regen);
+      els.batchList.appendChild(row);
+    });
+  }
+
+  function renderAnalysis() {
+    const p = currentPassword();
+    const result = p ? analyse(p.value, p.ctx) : null;
+
+    if (!result) {
+      els.meter.dataset.level = '0';
+      els.meterFill.style.width = '0%';
+      els.chipStrength.textContent = 'No password yet';
+      els.chipEntropy.innerHTML = '<strong>0</strong> bits';
+      els.chipLength.innerHTML = '<strong>0</strong> chars';
+      els.scoreBadge.textContent = '—';
+      els.scoreBadge.dataset.level = '0';
+      els.strengthLabel.textContent = 'No password yet';
+      els.strengthSub.textContent = 'Generate a password to see its rating';
+      els.stEntropy.textContent = '0';
+      els.stLength.textContent = '0';
+      els.strengthMode.textContent = '—';
+      $$('#stCats .chip').forEach(function (c) { c.classList.add('off'); });
+      els.recList.innerHTML = '<li>Generate a password to get recommendations.</li>';
+      return;
+    }
+
+    els.meter.dataset.level = String(result.level);
+    els.meterFill.style.width = ((result.level + 1) / 5 * 100) + '%';
+    els.chipStrength.textContent = result.label;
+    els.chipEntropy.innerHTML = '<strong>' + Math.round(result.entropy) + '</strong> bits';
+    els.chipLength.innerHTML = '<strong>' + result.length + '</strong> chars';
+
+    els.scoreBadge.textContent = String(result.level + 1);
+    els.scoreBadge.dataset.level = String(result.level);
+    els.strengthLabel.textContent = result.label;
+    els.strengthSub.textContent = Math.round(result.entropy) + ' bits of estimated entropy' +
+      (result.penalty > 0.5 ? ' (reduced for patterns)' : '');
+    els.stEntropy.textContent = String(Math.round(result.entropy));
+    els.stLength.textContent = String(result.length);
+    els.strengthMode.textContent = p.ctx.mode === 'passphrase' ? 'Passphrase' :
+      p.ctx.mode === 'pronounceable' ? 'Pronounceable' : 'Random';
+
+    $$('#stCats .chip').forEach(function (chip) {
+      const key = chip.dataset.cat;
+      chip.classList.toggle('off', !result.present[key]);
+    });
+
+    els.recList.innerHTML = '';
+    result.recommendations.forEach(function (r) {
+      const li = document.createElement('li');
+      if (r.cls) li.className = r.cls;
+      li.textContent = r.text;
+      els.recList.appendChild(li);
+    });
+  }
+
+  function renderHistory() {
+    els.historyList.innerHTML = '';
+    if (!state.historyItems.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = state.history
+        ? 'No passwords yet. Generate one to fill the history.'
+        : 'History is off. Turn it on under Privacy & session, then generate.';
+      els.historyList.appendChild(empty);
+      return;
+    }
+    state.historyItems.slice().reverse().forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'hist-item';
+
+      const val = document.createElement('span');
+      val.className = 'h-val';
+      val.textContent = state.revealed ? item.value : maskFor(item.value);
+
+      const time = document.createElement('span');
+      time.className = 'h-time';
+      time.textContent = item.time;
+
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'mini';
+      copy.textContent = 'Copy';
+      copy.addEventListener('click', function () { copyText(item.value); });
+
+      row.appendChild(val);
+      row.appendChild(time);
+      row.appendChild(copy);
+      els.historyList.appendChild(row);
+    });
+  }
+
+  function pushHistory(entry) {
+    const d = new Date();
+    const stamp = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    state.historyItems.push({ value: entry.value, time: stamp });
+    if (state.historyItems.length > 50) state.historyItems.shift();
+    renderHistory();
+  }
+
+  function renderDownloadState() {
+    els.btnDownload.disabled = state.passwords.length === 0;
+    els.downloadState.textContent = state.passwords.length
+      ? state.passwords.length + ' password' + (state.passwords.length === 1 ? '' : 's') + ' ready to export.'
+      : 'No batch generated yet.';
+  }
+
+  function renderAll() {
+    renderDisplay();
+    renderBatch();
+    renderAnalysis();
+    renderHistory();
+    renderDownloadState();
+  }
+
+  /* ==========================================================
+     11. Clipboard
+     ========================================================== */
+  function legacyCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function scheduleClipboardClear() {
+    if (clipboardTimer) window.clearTimeout(clipboardTimer);
+    clipboardTimer = window.setTimeout(function () {
+      if (!document.hasFocus()) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('').catch(function () { /* ignored */ });
+        }
+      } catch (err) { /* ignored */ }
+    }, 30000);
+  }
+
+  async function copyText(text) {
+    if (!text) { toast('Nothing to copy yet.', 'error'); return; }
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (err) {
+        ok = false;
+      }
+    }
+    if (!ok) ok = legacyCopy(text);
+    if (!ok) {
+      toast('Copy failed. Select the password and copy it manually.', 'error');
+      return;
+    }
+    toast(state.clearClip ? 'Copied — clipboard clears in 30 seconds.' : 'Copied to clipboard.');
+    if (state.clearClip) scheduleClipboardClear();
+    announce('Password copied to clipboard.');
+  }
+
+  /* ==========================================================
+     12. Confirm dialog
+     ========================================================== */
+  let confirmResolve = null;
+
+  function askConfirm(title, text, okLabel) {
+    return new Promise(function (resolve) {
+      confirmResolve = resolve;
+      els.confirmTitle.textContent = title;
+      els.confirmText.textContent = text;
+      els.confirmOk.textContent = okLabel || 'Continue';
+      if (typeof els.confirmDialog.showModal === 'function') els.confirmDialog.showModal();
+      else resolve(window.confirm(title + '\n\n' + text));
+    });
+  }
+
+  function settleConfirm(value) {
+    if (els.confirmDialog.open) els.confirmDialog.close();
+    if (confirmResolve) {
+      const fn = confirmResolve;
+      confirmResolve = null;
+      fn(value);
+    }
+  }
+
+  els.confirmOk.addEventListener('click', function () { settleConfirm(true); });
+  els.confirmCancel.addEventListener('click', function () { settleConfirm(false); });
+  els.confirmClose.addEventListener('click', function () { settleConfirm(false); });
+  els.confirmDialog.addEventListener('cancel', function (e) { e.preventDefault(); settleConfirm(false); });
+
+  /* ==========================================================
+     13. Download
+     ========================================================== */
+  async function downloadBatch() {
+    if (!state.passwords.length) { toast('Generate a batch first.', 'error'); return; }
+    const ok = await askConfirm(
+      'Download passwords as plain text?',
+      'The .txt file will contain ' + state.passwords.length + ' password(s) in plain text on your disk. Anyone with access to the file can read them. Move them into a password manager and delete the file afterwards.',
+      'Download .txt'
+    );
+    if (!ok) return;
+
+    const now = new Date();
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes());
+
+    const lines = [];
+    lines.push('KeyForge — generated passwords');
+    lines.push('Generated: ' + now.toLocaleString());
+    lines.push('WARNING: this file contains plain-text passwords. Keep it safe and delete it when you are done.');
+    lines.push('');
+    state.passwords.forEach(function (p, i) {
+      const a = analyse(p.value, p.ctx);
+      lines.push(String(i + 1) + '. ' + p.value + '   [' + a.label + ', ~' + Math.round(a.entropy) + ' bits]');
+    });
+    lines.push('');
+    lines.push('Generated locally with crypto.getRandomValues(). Never sent anywhere.');
+
+    try {
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'keyforge-passwords-' + stamp + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast('Download started. Delete the file once the passwords are saved.');
+    } catch (err) {
+      toast('Download failed in this browser. Copy the passwords instead.', 'error');
+    }
+  }
+
+  /* ==========================================================
+     14. Comparison tool
+     ========================================================== */
+  function renderCompare() {
+    const a = els.cmpA.value;
+    const b = els.cmpB.value;
+    els.cmpResults.innerHTML = '';
+
+    if (!a && !b) {
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = 'Type in both boxes to compare length, character variety, entropy and detected patterns. Nothing is sent anywhere.';
+      els.cmpResults.appendChild(p);
+      return;
+    }
+
+    const A = analyse(a, { mode: 'random' });
+    const B = analyse(b, { mode: 'random' });
+
+    const rows = [
+      ['Length', A.length, B.length],
+      ['Character types', [A.present.lower, A.present.upper, A.present.digits, A.present.symbols].filter(Boolean).length, [B.present.lower, B.present.upper, B.present.digits, B.present.symbols].filter(Boolean).length],
+      ['Estimated entropy', Math.round(A.entropy) + ' bits', Math.round(B.entropy) + ' bits'],
+      ['Rating', A.label, B.label]
+    ];
+
+    rows.forEach(function (row) {
+      const wrap = document.createElement('div');
+      wrap.className = 'cmp-row';
+      const k = document.createElement('span');
+      k.className = 'k';
+      k.textContent = row[0];
+      const av = document.createElement('span');
+      av.className = 'a';
+      av.textContent = String(row[1]);
+      const bv = document.createElement('span');
+      bv.className = 'b';
+      bv.textContent = String(row[2]);
+      if (row[0] === 'Estimated entropy' || row[0] === 'Length') {
+        if (A.entropy > B.entropy && row[0] === 'Estimated entropy') av.classList.add('win');
+        if (B.entropy > A.entropy && row[0] === 'Estimated entropy') bv.classList.add('win');
+        if (A.length > B.length && row[0] === 'Length') av.classList.add('win');
+        if (B.length > A.length && row[0] === 'Length') bv.classList.add('win');
+      }
+      wrap.appendChild(k);
+      wrap.appendChild(av);
+      wrap.appendChild(bv);
+      els.cmpResults.appendChild(wrap);
+    });
+
+    const verdict = document.createElement('p');
+    verdict.className = 'verdict';
+    if (a && b && a === b) {
+      verdict.textContent = 'These are the same password.';
+    } else if (!a || !b) {
+      verdict.textContent = 'Enter both passwords to see which is stronger.';
+    } else if (Math.abs(A.entropy - B.entropy) < 1) {
+      verdict.textContent = 'Both passwords are about equally strong.';
+    } else {
+      verdict.textContent = (A.entropy > B.entropy ? 'Password A' : 'Password B') +
+        ' is stronger — about ' + Math.round(Math.abs(A.entropy - B.entropy)) + ' bits more estimated entropy.';
+    }
+    els.cmpResults.appendChild(verdict);
+  }
+
+  /* ==========================================================
+     15. Expiry reminder
+     ========================================================== */
+  function renderExpiry() {
+    if (!state.expiry) {
+      els.expiryOut.textContent = 'No reminder set.';
+      return;
+    }
+    const due = new Date(state.expiry.due);
+    const days = Math.ceil((due.getTime() - Date.now()) / 86400000);
+    const when = due.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    els.expiryOut.textContent = 'Change this password on ' + when + ' — ' +
+      (days > 0 ? days + ' day' + (days === 1 ? '' : 's') + ' left.' : 'due now.') +
+      ' Local reminder only; it disappears when you close the page.';
+  }
+
+  /* ==========================================================
+     16. Control sync
+     ========================================================== */
+  function updateRangeFill(input) {
+    const min = Number(input.min) || 0;
+    const max = Number(input.max) || 100;
+    const pct = ((Number(input.value) - min) / (max - min)) * 100;
+    input.style.setProperty('--fill', pct + '%');
+  }
+
+  function syncLengthPresets() {
+    $$('#lengthPresets .chip-btn').forEach(function (b) {
+      b.setAttribute('aria-pressed', Number(b.dataset.len) === state.length ? 'true' : 'false');
+    });
+  }
+
+  function syncQuickPresets() {
+    let id = null;
+    const letters = state.upper || state.lower;
+    if (!letters && state.digits && !state.symbols) id = 'numbers';
+    else if (letters && !state.digits && !state.symbols) id = 'letters';
+    else if (letters && state.digits && !state.symbols) id = 'letters-numbers';
+    else if (letters && state.digits && state.symbols) id = 'all';
+    $$('#quickPresets .chip-btn').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.preset === id ? 'true' : 'false');
+    });
+  }
+
+  function updateModeUI() {
+    const mode = state.mode;
+    $$('#modeGroup button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
+    });
+    els.lengthBlock.hidden = mode === 'passphrase';
+    els.passphraseBlock.hidden = mode !== 'passphrase';
+    els.typesBlock.hidden = mode === 'passphrase';
+    els.presetsBlock.hidden = mode === 'passphrase';
+    els.modeHint.textContent = mode === 'passphrase' ? 'Word-based passphrase' :
+      mode === 'pronounceable' ? 'Syllable-based, easy to say' : 'Random characters';
+    renderAnalysis();
+  }
+
+  function setLength(value, keepField) {
+    let v = Math.round(Number(value));
+    if (!Number.isFinite(v)) v = state.length;
+    v = clamp(v, LIMITS.minLength, LIMITS.maxLength);
+    state.length = v;
+    els.lengthRange.value = String(v);
+    if (!keepField) els.lengthNumber.value = String(v);
+    els.lengthOut.textContent = String(v);
+    updateRangeFill(els.lengthRange);
+    syncLengthPresets();
+  }
+
+  function setQuantity(value, keepField) {
+    let v = Math.round(Number(value));
+    if (!Number.isFinite(v)) v = state.quantity;
+    v = clamp(v, LIMITS.minQty, LIMITS.maxQty);
+    state.quantity = v;
+    els.qtyRange.value = String(v);
+    if (!keepField) els.qtyNumber.value = String(v);
+    els.qtyOut.textContent = String(v);
+    updateRangeFill(els.qtyRange);
+  }
+
+  function setWords(value, keepField) {
+    let v = Math.round(Number(value));
+    if (!Number.isFinite(v)) v = state.words;
+    v = clamp(v, LIMITS.minWords, LIMITS.maxWords);
+    state.words = v;
+    els.wordRange.value = String(v);
+    if (!keepField) els.wordNumber.value = String(v);
+    els.wordOut.textContent = String(v);
+    updateRangeFill(els.wordRange);
+  }
+
+  function syncControls() {
+    els.chkUpper.checked = state.upper;
+    els.chkLower.checked = state.lower;
+    els.chkDigits.checked = state.digits;
+    els.chkSymbols.checked = state.symbols;
+    els.advAmbiguous.checked = state.ambiguous;
+    els.advUnique.checked = state.unique;
+    els.advRequireEach.checked = state.requireEach;
+    els.customSymbols.value = state.customSymbols;
+    els.chkClearClip.checked = state.clearClip;
+    els.chkHistory.checked = state.history;
+    els.separator.value = state.separator;
+    els.capWords.checked = state.capWords;
+    els.addNumber.checked = state.addNumber;
+    setLength(state.length);
+    setQuantity(state.quantity);
+    setWords(state.words);
+    syncQuickPresets();
+    updateModeUI();
+    renderAll();
+    renderExpiry();
+  }
+
+  /* ==========================================================
+     17. Event wiring
+     ========================================================== */
+  // Primary actions
+  els.btnGenerate.addEventListener('click', function () { generateBatch(); });
+  $$('[data-generate]').forEach(function (btn) {
+    btn.addEventListener('click', function () { generateBatch(); });
+  });
+  els.btnRegen.addEventListener('click', regenerateSelected);
+  els.btnCopy.addEventListener('click', function () {
+    const p = currentPassword();
+    if (p) copyText(p.value);
+  });
+  els.btnReveal.addEventListener('click', function () {
+    state.revealed = !state.revealed;
+    renderDisplay();
+    renderBatch();
+    renderHistory();
+    announce(state.revealed ? 'Password shown.' : 'Password hidden.');
+  });
+
+  els.btnReset.addEventListener('click', async function () {
+    const ok = await askConfirm(
+      'Reset everything?',
+      'This clears the current passwords, the session history and any reminder, and puts every generator setting back to its default. Your colour theme is kept.',
+      'Reset'
+    );
+    if (!ok) return;
+    Object.keys(DEFAULTS).forEach(function (k) { state[k] = DEFAULTS[k]; });
+    state.passwords = [];
+    state.selected = 0;
+    state.historyItems = [];
+    state.expiry = null;
+    els.cmpA.value = '';
+    els.cmpB.value = '';
+    renderCompare();
+    syncControls();
+    toast('Everything reset.', 'info');
+    announce('Settings reset.');
+  });
+
+  // Length
+  els.lengthRange.addEventListener('input', function () { setLength(this.value); });
+  els.lengthRange.addEventListener('change', function () { setLength(this.value); });
+  els.lengthNumber.addEventListener('input', function () {
+    if (this.value === '') return;
+    const v = parseInt(this.value, 10);
+    if (Number.isNaN(v)) return;
+    setLength(v, true);
+  });
+  els.lengthNumber.addEventListener('blur', function () { this.value = String(state.length); });
+  els.lengthNumber.addEventListener('change', function () { setLength(this.value); });
+  els.lengthPresets.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-len]');
+    if (!btn) return;
+    setLength(btn.dataset.len);
+    announce('Length set to ' + state.length + ' characters.');
+  });
+
+  // Words
+  els.wordRange.addEventListener('input', function () { setWords(this.value); });
+  els.wordNumber.addEventListener('input', function () {
+    if (this.value === '') return;
+    const v = parseInt(this.value, 10);
+    if (Number.isNaN(v)) return;
+    setWords(v, true);
+  });
+  els.wordNumber.addEventListener('blur', function () { this.value = String(state.words); });
+  els.separator.addEventListener('input', function () { state.separator = this.value; });
+  els.capWords.addEventListener('change', function () { state.capWords = this.checked; });
+  els.addNumber.addEventListener('change', function () { state.addNumber = this.checked; });
+
+  // Quantity
+  els.qtyRange.addEventListener('input', function () { setQuantity(this.value); });
+  els.qtyRange.addEventListener('change', function () {
+    setQuantity(this.value);
+    if (state.passwords.length) generateBatch(true);
+  });
+  els.qtyNumber.addEventListener('input', function () {
+    if (this.value === '') return;
+    const v = parseInt(this.value, 10);
+    if (Number.isNaN(v)) return;
+    setQuantity(v, true);
+  });
+  els.qtyNumber.addEventListener('blur', function () { this.value = String(state.quantity); });
+  els.qtyNumber.addEventListener('change', function () {
+    setQuantity(this.value);
+    if (state.passwords.length) generateBatch(true);
+  });
+
+  // Character types
+  function bindType(input, key) {
+    input.addEventListener('change', function () {
+      state[key] = this.checked;
+      syncQuickPresets();
+      if (state.mode !== 'random' && state.mode !== 'pronounceable') return;
+      if (state.passwords.length) renderAnalysis();
+    });
+  }
+  bindType(els.chkUpper, 'upper');
+  bindType(els.chkLower, 'lower');
+  bindType(els.chkDigits, 'digits');
+  bindType(els.chkSymbols, 'symbols');
+
+  // Quick presets
+  els.quickPresets.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-preset]');
+    if (!btn) return;
+    const id = btn.dataset.preset;
+    state.upper = id !== 'numbers';
+    state.lower = id !== 'numbers';
+    state.digits = id === 'numbers' || id === 'letters-numbers' || id === 'all';
+    state.symbols = id === 'all';
+    els.chkUpper.checked = state.upper;
+    els.chkLower.checked = state.lower;
+    els.chkDigits.checked = state.digits;
+    els.chkSymbols.checked = state.symbols;
+    syncQuickPresets();
+    announce(btn.textContent + ' selected.');
+  });
+
+  // Mode
+  els.modeGroup.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    updateModeUI();
+  });
+
+  // Advanced
+  els.advAmbiguous.addEventListener('change', function () { state.ambiguous = this.checked; });
+  els.advUnique.addEventListener('change', function () { state.unique = this.checked; });
+  els.advRequireEach.addEventListener('change', function () { state.requireEach = this.checked; });
+  els.customSymbols.addEventListener('input', function () { state.customSymbols = this.value; });
+  els.chkClearClip.addEventListener('change', function () { state.clearClip = this.checked; });
+  els.chkHistory.addEventListener('change', function () {
+    state.history = this.checked;
+    if (!state.history) {
+      state.historyItems = [];
+      toast('Session history cleared and turned off.', 'info');
+    }
+    renderHistory();
+  });
+
+  // Batch rows
+  els.batchList.addEventListener('click', function (e) {
+    const row = e.target.closest('.pw-row');
+    if (!row) return;
+    const id = Number(row.dataset.id);
+    const action = e.target.dataset.act;
+    if (action === 'copy') {
+      const p = state.passwords.find(function (x) { return x.id === id; });
+      if (p) copyText(p.value);
+      return;
+    }
+    if (action === 'regen') { regenerateOne(id); return; }
+    const idx = state.passwords.findIndex(function (x) { return x.id === id; });
+    if (idx >= 0) {
+      state.selected = idx;
+      renderDisplay();
+      renderBatch();
+      renderAnalysis();
+    }
+  });
+
+  // History
+  els.btnClearHistory.addEventListener('click', function () {
+    state.historyItems = [];
+    renderHistory();
+    toast('History cleared.', 'info');
+  });
+
+  // Export
+  els.btnDownload.addEventListener('click', downloadBatch);
+
+  // Compare
+  els.cmpA.addEventListener('input', renderCompare);
+  els.cmpB.addEventListener('input', renderCompare);
+
+  // Reminder
+  els.btnSetExpiry.addEventListener('click', function () {
+    let days = parseInt(els.expiryDays.value, 10);
+    if (Number.isNaN(days)) days = 90;
+    days = clamp(days, 1, 365);
+    els.expiryDays.value = String(days);
+    state.expiry = { due: Date.now() + days * 86400000 };
+    renderExpiry();
+    toast('Reminder set for ' + days + ' day' + (days === 1 ? '' : 's') + '.', 'info');
+  });
+  els.btnClearExpiry.addEventListener('click', function () {
+    state.expiry = null;
+    renderExpiry();
+    toast('Reminder cleared.', 'info');
+  });
+
+  // Tabs
+  const tabs = $$('[role="tab"]');
+  function selectTab(tab) {
+    tabs.forEach(function (t) {
+      const active = t === tab;
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+      t.tabIndex = active ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !active;
+    });
+  }
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () { selectTab(tab); });
+    tab.addEventListener('keydown', function (e) {
+      const i = tabs.indexOf(tab);
+      let next = null;
+      if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); next.focus(); selectTab(next); }
+    });
+  });
+
+  // Appearance
+  $('#btnAppearance').addEventListener('click', function () {
+    applyAppearance();
+    if (typeof els.appearanceDialog.showModal === 'function') els.appearanceDialog.showModal();
+  });
+  $('#closeAppearance').addEventListener('click', function () { els.appearanceDialog.close(); });
+  $('#btnCloseAppearance2').addEventListener('click', function () { els.appearanceDialog.close(); });
+  $('#btnResetAppearance').addEventListener('click', function () {
+    state.appearance = { theme: 'system', custom: null, paletteId: null };
+    applyAppearance();
+    saveAppearance();
+    toast('Appearance reset.', 'info');
+  });
+
+  $$('[data-theme-set]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setTheme(btn.dataset.themeSet);
+      announce(btn.textContent + ' theme selected.');
+    });
+  });
+
+  [['colAccent', 'accent'], ['colBg', 'bg'], ['colText', 'text'], ['colBtn', 'btn']].forEach(function (pair) {
+    const input = els[pair[0]];
+    input.addEventListener('input', function () {
+      const custom = Object.assign({}, state.appearance.custom || {});
+      custom[pair[1]] = input.value;
+      state.appearance.custom = custom;
+      state.appearance.paletteId = null;
+      applyAppearance();
+      saveAppearance();
+    });
+  });
+
+  if (darkQuery) {
+    const onChange = function () {
+      if (state.appearance.theme === 'system') applyAppearance();
+    };
+    if (typeof darkQuery.addEventListener === 'function') darkQuery.addEventListener('change', onChange);
+    else if (typeof darkQuery.addListener === 'function') darkQuery.addListener(onChange);
+  }
+
+  // Docs toggles
+  $('#linkSecurity').addEventListener('click', function () {
+    els.docsSecurity.hidden = !els.docsSecurity.hidden;
+    if (!els.docsSecurity.hidden) els.docsSecurity.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('#linkRun').addEventListener('click', function () {
+    els.docsRun.hidden = !els.docsRun.hidden;
+    if (!els.docsRun.hidden) els.docsRun.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function (e) {
+    const meta = e.ctrlKey || e.metaKey;
+    if (!meta) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      generateBatch();
+    } else if (e.shiftKey && (e.key === 'C' || e.key === 'c')) {
+      e.preventDefault();
+      const p = currentPassword();
+      if (p) copyText(p.value);
+    }
+  });
+
+  // Clear sensitive state when the page is closed or hidden for a long time
+  window.addEventListener('pagehide', function () {
+    state.passwords = [];
+    state.historyItems = [];
+  });
+
+  /* ==========================================================
+     17b. Mobile app shell (bottom tabs)
+     ========================================================== */
+  const screens = $$('.screen');
+  const tabButtons = $$('[data-tab-go]');
+  const phoneQuery = window.matchMedia ? window.matchMedia('(max-width: 999px)') : null;
+
+  function isPhone() { return phoneQuery ? phoneQuery.matches : window.innerWidth < 1000; }
+
+  function currentScreen() {
+    for (let i = 0; i < screens.length; i++) {
+      if (screens[i].classList.contains('is-active')) return screens[i].dataset.screen;
+    }
+    return 'create';
+  }
+
+  function showScreen(name) {
+    screens.forEach(function (s) {
+      s.classList.toggle('is-active', s.dataset.screen === name);
+    });
+    tabButtons.forEach(function (b) {
+      if (b.dataset.tabGo === name) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    if (isPhone()) window.scrollTo(0, 0);
+  }
+
+  function focusCreateScreen() {
+    if (isPhone() && currentScreen() !== 'create') showScreen('create');
+  }
+
+  tabButtons.forEach(function (b) {
+    b.addEventListener('click', function () { showScreen(b.dataset.tabGo); });
+  });
+
+  /* ==========================================================
+     17c. PWA — install prompt and offline cache
+     ========================================================== */
+  let installPrompt = null;
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    if (els.btnInstall) els.btnInstall.hidden = false;
+  });
+
+  if (els.btnInstall) {
+    els.btnInstall.addEventListener('click', function () {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      installPrompt.userChoice.then(function () {
+        installPrompt = null;
+        els.btnInstall.hidden = true;
+      }).catch(function () {
+        installPrompt = null;
+        els.btnInstall.hidden = true;
+      });
+    });
+  }
+
+  window.addEventListener('appinstalled', function () {
+    installPrompt = null;
+    if (els.btnInstall) els.btnInstall.hidden = true;
+  });
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {
+        /* offline caching is a bonus; the app works without it */
+      });
+    });
+  }
+
+  /* ==========================================================
+     18. Init
+     ========================================================== */
+  function init() {
+    buildPalettes();
+    applyAppearance();
+    syncControls();
+
+    if (!cryptoOk) {
+      els.btnGenerate.disabled = true;
+      els.btnRegen.disabled = true;
+      els.btnGenerate.textContent = 'Secure RNG unavailable';
+      toast('crypto.getRandomValues() is unavailable — generation disabled for safety.', 'error');
+      return;
+    }
+
+    // First password, generated without touching history.
+    const first = makeOne();
+    state.passwords = [first];
+    state.selected = 0;
+    renderAll();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
