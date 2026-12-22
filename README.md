@@ -17,6 +17,7 @@ A password generator that runs entirely on your device. One HTML file, no build 
 | `capacitor.config.json` | Capacitor wrapper config for the Android and iOS builds. |
 | `package.json` | Scripts for building `www/` and driving Capacitor. |
 | `scripts/build-web.js` | Copies the web app into `www/`, the folder Capacitor syncs into the native projects. |
+| `.github/workflows/android.yml` | CI job that builds the Android APK on every push and attaches it to the `v1.1.0` release. |
 | `README.md` | This document. |
 
 ---
@@ -65,6 +66,18 @@ npm run cap:open:ios        # opens Xcode → Run / Archive
 `npm run build` on its own just refreshes `www/`; `npm run serve` serves it locally.
 
 The wrapper adds no plugins and no network permissions — it loads `index.html` from the device's local bundle, so the app keeps working with the radio switched off.
+
+### Ready-made Android APK
+
+A debug-signed APK is built by GitHub Actions on every push and attached to the release:
+
+**https://github.com/dennysonkusale-png/keyforge/releases/latest** → `keyforge.apk` (~4.7 MB)
+
+1. Download the APK on the phone.
+2. Allow installs from this source when Android asks (Settings → Install unknown apps).
+3. Open the file, install, launch **KeyForge** from the app drawer.
+
+It asks for **no permissions** and works with no network at all. It is signed with the standard Android debug key, so it is fine for sideloading and personal use but cannot be uploaded to the Play Store — for that you would need your own signing key (`./gradlew assembleRelease` with a keystore).
 
 **Requirements for the web app:** Chrome/Edge 111+, Firefox 113+, Safari 16.2+ (it uses `color-mix()`, `:has()` and `<dialog>`, and degrades gracefully where those are missing). JavaScript on, and `crypto.getRandomValues()` available — if a browser lacks it, generation is disabled with a visible warning instead of falling back to weak randomness.
 
