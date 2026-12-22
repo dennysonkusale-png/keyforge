@@ -17,7 +17,8 @@ A password generator that runs entirely on your device. One HTML file, no build 
 | `capacitor.config.json` | Capacitor wrapper config for the Android and iOS builds. |
 | `package.json` | Scripts for building `www/` and driving Capacitor. |
 | `scripts/build-web.js` | Copies the web app into `www/`, the folder Capacitor syncs into the native projects. |
-| `.github/workflows/android.yml` | CI job that builds the Android APK on every push and attaches it to the `v1.2.0` release. |
+| `.github/workflows/android.yml` | CI job that builds the signed Android APK on every push and attaches it to the `v1.2.1` release. |
+| `signing/` | The PKCS#12 key that signs every APK, plus its public certificate and notes. |
 | `README.md` | This document. |
 
 ---
@@ -69,15 +70,31 @@ The wrapper adds no plugins and no network permissions — it loads `index.html`
 
 ### Ready-made Android APK
 
-A debug-signed APK is built by GitHub Actions on every push and attached to the release:
+A signed APK is built by GitHub Actions on every push and attached to the release:
 
-**https://github.com/dennysonkusale-png/keyforge/releases/latest** → `keyforge.apk` (~4.7 MB)
+**https://github.com/dennysonkusale-png/keyforge/releases/latest** → `keyforge.apk` (~1.2 MB)
 
 1. Download the APK on the phone.
 2. Allow installs from this source when Android asks (Settings → Install unknown apps).
 3. Open the file, install, launch **KeyForge** from the app drawer.
 
-It asks for **no permissions** and works with no network at all. It is signed with the standard Android debug key, so it is fine for sideloading and personal use but cannot be uploaded to the Play Store — for that you would need your own signing key (`./gradlew assembleRelease` with a keystore).
+It asks for **no permissions** and works with no network at all.
+
+### Updating the installed app
+
+Builds are signed with the key committed in `signing/`, so a new APK installs straight over the previous one — no uninstall, no lost settings.
+
+**One exception:** versions v1.1.0 and v1.2.0 were signed with a throwaway debug key generated fresh on each CI run, which is why Android refused to update them (`App not installed — package conflicts with an existing package`). If you have one of those installed, uninstall it once before installing v1.2.1. Every build after that shares the same signature.
+
+Check what you have:
+
+```bash
+keytool -printcert -jarfile keyforge.apk     # SHA-256 must be 99:54:8C:3D:…:CF:DD
+```
+
+Each build also sets `versionCode` from the CI run number, so Android always sees a newer version.
+
+It is not a Play Store key — the password is public in `signing/README.md`, so only install APKs from this repository's releases. For a store build, generate a private key and keep it out of the repo (the script reads `KEYFORGE_KEYSTORE` and friends from the environment).
 
 **Requirements for the web app:** Chrome/Edge 111+, Firefox 113+, Safari 16.2+ (it uses `color-mix()`, `:has()` and `<dialog>`, and degrades gracefully where those are missing). JavaScript on, and `crypto.getRandomValues()` available — if a browser lacks it, generation is disabled with a visible warning instead of falling back to weak randomness.
 
