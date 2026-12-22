@@ -30,6 +30,13 @@ if (!Number.isInteger(versionCode) || versionCode < 1) {
   process.exit(1);
 }
 
+const keystore = process.env.KEYFORGE_KEYSTORE || path.join(root, 'signing', 'keyforge.p12');
+if (!fs.existsSync(keystore)) {
+  console.error('Signing keystore not found: ' + keystore);
+  console.error('A build without it would get a throwaway debug key and break in-place updates.');
+  process.exit(1);
+}
+
 const existing = fs.readFileSync(gradlePath, 'utf8');
 if (existing.includes('KeyForge: stable release signing')) {
   console.log('build.gradle already patched, skipping.');
@@ -61,4 +68,4 @@ android {
 `;
 
 fs.appendFileSync(gradlePath, block);
-console.log('Patched build.gradle — versionCode ' + versionCode + ', versionName ' + versionName + ', signed with signing/keyforge.p12');
+console.log('Patched build.gradle — versionCode ' + versionCode + ', versionName ' + versionName + ', signed with ' + path.relative(root, keystore));
