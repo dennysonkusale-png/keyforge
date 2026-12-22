@@ -1,6 +1,6 @@
 {
   "name": "keyforge",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "KeyForge — offline, cryptographically secure password generator. Single-file web app plus a Capacitor wrapper for Android and iOS.",
   "license": "MIT",

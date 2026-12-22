@@ -67,11 +67,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk keyforge.apk
-          gh release view v1.1.0 >/dev/null 2>&1 || gh release create v1.1.0 \
-            --title "KeyForge v1.1.0 — Android APK" \
+          gh release view v1.2.0 >/dev/null 2>&1 || gh release create v1.2.0 \
+            --title "KeyForge v1.2.0 — Android APK" \
             --notes "Debug-signed Android build of KeyForge, wrapped with Capacitor.
 
           Install: allow installs from unknown sources, then open the APK. The app runs fully offline and asks for no permissions.
 
           Not for the Play Store — this is signed with the standard Android debug key."
-          gh release upload v1.1.0 keyforge.apk --clobber
+          gh release upload v1.2.0 keyforge.apk --clobber

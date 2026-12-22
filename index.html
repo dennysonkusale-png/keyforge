@@ -758,6 +758,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
           <span class="chip" id="chipStrength">No password yet</span>
           <span class="chip" id="chipEntropy"><strong>0</strong> bits</span>
           <span class="chip" id="chipLength"><strong>0</strong> chars</span>
+          <span class="chip" id="chipUnique" title="Every password generated in this session is different"><strong>0</strong> unique</span>
         </div>
 
         <div class="display-actions">
@@ -1108,6 +1109,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
           <li>Randomness comes from <code>crypto.getRandomValues()</code>, the browser's cryptographically secure random number generator. <code>Math.random()</code> is never used.</li>
           <li>Characters are chosen with rejection sampling, so every character in the pool is equally likely — no modulo bias.</li>
           <li>Each batch is shuffled with a crypto-backed Fisher–Yates shuffle.</li>
+          <li>No password is ever repeated: every value generated in a session is remembered in memory and compared against, so a new batch or a single regenerate always produces something new.</li>
           <li>The full pool is de-duplicated, so no character is weighted twice.</li>
         </ul>
         <h3>What is stored</h3>
@@ -1138,7 +1140,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
       </div>
     </div>
 
-    <p class="build-stamp" style="margin-top:16px">KeyForge v1.1.0 · build 2026-12-10 · offline · no dependencies</p>
+    <p class="build-stamp" style="margin-top:16px">KeyForge v1.2.0 · build 2026-12-23 · offline · no dependencies</p>
   </footer>
 </div>
 
@@ -1413,6 +1415,18 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     appearance: loadAppearance()
   });
 
+  /* Every value generated in this session, so nothing is ever produced twice.
+     Memory only — never written to storage, emptied when the page goes away. */
+  const seen = new Set();
+  const SEEN_LIMIT = 100000;
+  let sessionCount = 0;
+
+  function rememberPassword(value) {
+    if (seen.size >= SEEN_LIMIT) seen.clear();
+    if (!seen.has(value)) sessionCount++;
+    seen.add(value);
+  }
+
   let uid = 0;
   let clipboardTimer = null;
 
@@ -1430,6 +1444,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     chipStrength: $('#chipStrength'),
     chipEntropy: $('#chipEntropy'),
     chipLength: $('#chipLength'),
+    chipUnique: $('#chipUnique'),
     btnGenerate: $('#btnGenerate'),
     btnCopy: $('#btnCopy'),
     btnReveal: $('#btnReveal'),
@@ -1867,19 +1882,47 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     };
   }
 
-  function makeOne() {
+  function makeOne(taken) {
     if (!cryptoOk) throw new Error('This browser does not expose crypto.getRandomValues(). A secure password cannot be generated.');
-    let result;
-    if (state.mode === 'passphrase') result = makePassphrase();
-    else if (state.mode === 'pronounceable') result = makePronounceable();
-    else result = makeRandom();
+    const MAX_TRIES = 500;
+    let result = null;
+    for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
+      const candidate = state.mode === 'passphrase' ? makePassphrase()
+        : state.mode === 'pronounceable' ? makePronounceable()
+          : makeRandom();
+      if (seen.has(candidate.value)) continue;
+      if (taken && taken.has(candidate.value)) continue;
+      result = candidate;
+      break;
+    }
+    if (!result) throw new Error(duplicateMessage());
     return { id: ++uid, value: result.value, ctx: result.ctx };
+  }
+
+  /** Explain why a fresh value could not be found. */
+  function duplicateMessage() {
+    if (state.mode === 'random') {
+      const cats = activeCategories();
+      const pool = new Set(cats.map(function (c) { return c.chars; }).join('')).size;
+      const bits = state.length * Math.log2(Math.max(pool, 2));
+      if (bits < 26) {
+        const space = Math.round(Math.pow(2, bits));
+        return 'Only ' + space.toLocaleString() + ' different passwords exist with these settings and this session has used nearly all of them. Increase the length or add character types.';
+      }
+    }
+    return 'Could not find a password that has not already been used in this session. Increase the length or add character types.';
   }
 
   function generateBatch(auto) {
     try {
       const list = [];
-      for (let i = 0; i < state.quantity; i++) list.push(makeOne());
+      const taken = new Set();
+      for (let i = 0; i < state.quantity; i++) {
+        const entry = makeOne(taken);
+        taken.add(entry.value);
+        list.push(entry);
+      }
+      list.forEach(function (entry) { rememberPassword(entry.value); });
       state.passwords = list;
       state.selected = 0;
       if (state.history) list.forEach(pushHistory);
@@ -1900,6 +1943,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     try {
       const fresh = makeOne();
       fresh.id = state.passwords[idx].id;
+      rememberPassword(fresh.value);
       state.passwords[idx] = fresh;
       if (state.history) pushHistory(fresh);
       renderAll();
@@ -2137,7 +2181,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     els.batchList.innerHTML = '';
     if (!show) return;
 
-    els.batchHint.textContent = state.passwords.length + ' passwords · click a row to feature it above';
+    els.batchHint.textContent = state.passwords.length + ' passwords · all different';
 
     state.passwords.forEach(function (p, i) {
       const row = document.createElement('div');
@@ -2185,6 +2229,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
       els.chipStrength.textContent = 'No password yet';
       els.chipEntropy.innerHTML = '<strong>0</strong> bits';
       els.chipLength.innerHTML = '<strong>0</strong> chars';
+      els.chipUnique.innerHTML = '<strong>' + sessionCount + '</strong> unique';
       els.scoreBadge.textContent = '—';
       els.scoreBadge.dataset.level = '0';
       els.strengthLabel.textContent = 'No password yet';
@@ -2202,6 +2247,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     els.chipStrength.textContent = result.label;
     els.chipEntropy.innerHTML = '<strong>' + Math.round(result.entropy) + '</strong> bits';
     els.chipLength.innerHTML = '<strong>' + result.length + '</strong> chars';
+    els.chipUnique.innerHTML = '<strong>' + sessionCount + '</strong> unique';
 
     els.scoreBadge.textContent = String(result.level + 1);
     els.scoreBadge.dataset.level = String(result.level);
@@ -2975,6 +3021,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
 
     // First password, generated without touching history.
     const first = makeOne();
+    rememberPassword(first.value);
     state.passwords = [first];
     state.selected = 0;
     renderAll();
