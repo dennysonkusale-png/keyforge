@@ -1,5 +1,5 @@
 /* KeyForge service worker — caches the app shell so it opens offline. */
-const CACHE = 'keyforge-v1.3.0';
+const CACHE = 'keyforge-v1.2.1';
 const ASSETS = [
   './',
   './index.html',

@@ -261,9 +261,6 @@ a{ color: var(--accent); }
 .chip.accent{ background: var(--accent-weak); border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
 .display-actions{ display:flex; flex-wrap:wrap; gap:9px; margin-top:16px; }
 .display-actions .btn-primary{ flex: 1 1 150px; }
-.batch-quick{ display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:14px; }
-.batch-quick-label{ font-size:.78rem; font-weight:600; color:var(--muted); margin-right:2px; }
-.batch-quick .chip-btn{ font-family: var(--mono); min-width:36px; padding:6px 8px; }
 
 /* ============================================================
    Batch list
@@ -782,15 +779,6 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
             Reset
           </button>
         </div>
-
-        <div class="batch-quick" role="group" aria-label="Generate several passwords at once">
-          <span class="batch-quick-label">Generate at once</span>
-          <button type="button" class="chip-btn" data-batch="1" aria-pressed="true">1</button>
-          <button type="button" class="chip-btn" data-batch="5" aria-pressed="false">5</button>
-          <button type="button" class="chip-btn" data-batch="10" aria-pressed="false">10</button>
-          <button type="button" class="chip-btn" data-batch="25" aria-pressed="false">25</button>
-          <button type="button" class="chip-btn" data-batch="50" aria-pressed="false">50</button>
-        </div>
       </section>
 
       <!-- ---------- Batch ---------- -->
@@ -1152,7 +1140,7 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
       </div>
     </div>
 
-    <p class="build-stamp" style="margin-top:16px">KeyForge v1.3.0 · build 2026-12-24 · offline · no dependencies</p>
+    <p class="build-stamp" style="margin-top:16px">KeyForge v1.2.1 · build 2026-12-23 · offline · no dependencies</p>
   </footer>
 </div>
 
@@ -2616,13 +2604,6 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
     if (!keepField) els.qtyNumber.value = String(v);
     els.qtyOut.textContent = String(v);
     updateRangeFill(els.qtyRange);
-    syncBatchChips();
-  }
-
-  function syncBatchChips() {
-    $$('[data-batch]').forEach(function (b) {
-      b.setAttribute('aria-pressed', Number(b.dataset.batch) === state.quantity ? 'true' : 'false');
-    });
   }
 
   function setWords(value, keepField) {
@@ -2762,15 +2743,6 @@ input[type="color"]::-webkit-color-swatch{ border:none; border-radius:5px; }
   bindType(els.chkLower, 'lower');
   bindType(els.chkDigits, 'digits');
   bindType(els.chkSymbols, 'symbols');
-
-  // Quick batch sizes on the main card: pick a number, generate that many at once
-  $$('[data-batch]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      setQuantity(btn.dataset.batch);
-      generateBatch();
-      announce('Generated ' + state.quantity + ' passwords.');
-    });
-  });
 
   // Quick presets
   els.quickPresets.addEventListener('click', function (e) {

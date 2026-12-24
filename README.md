@@ -17,7 +17,7 @@ A password generator that runs entirely on your device. One HTML file, no build 
 | `capacitor.config.json` | Capacitor wrapper config for the Android and iOS builds. |
 | `package.json` | Scripts for building `www/` and driving Capacitor. |
 | `scripts/build-web.js` | Copies the web app into `www/`, the folder Capacitor syncs into the native projects. |
-| `.github/workflows/android.yml` | CI job that builds the signed Android APK on every push and attaches it to the `v1.3.0` release. |
+| `.github/workflows/android.yml` | CI job that builds the signed Android APK on every push and attaches it to the `v1.2.1` release. |
 | `signing/` | The PKCS#12 key that signs every APK, plus its public certificate and notes. |
 | `README.md` | This document. |
 
@@ -84,7 +84,7 @@ It asks for **no permissions** and works with no network at all.
 
 Builds are signed with the key committed in `signing/`, so a new APK installs straight over the previous one — no uninstall, no lost settings.
 
-**One exception:** versions v1.1.0 and v1.2.0 were signed with a throwaway debug key generated fresh on each CI run, which is why Android refused to update them (`App not installed — package conflicts with an existing package`). If you have one of those installed, uninstall it once before installing a later build. Every build after that shares the same signature.
+**One exception:** versions v1.1.0 and v1.2.0 were signed with a throwaway debug key generated fresh on each CI run, which is why Android refused to update them (`App not installed — package conflicts with an existing package`). If you have one of those installed, uninstall it once before installing v1.2.1. Every build after that shares the same signature.
 
 Check what you have:
 
@@ -131,7 +131,7 @@ Both presentations are the same DOM and the same JavaScript — only CSS and a t
 - Exclude duplicate characters — no character may appear twice.
 - Require at least one character from every selected category.
 - Length 4–128 via slider, number field and presets (8, 12, 16, 20, 24, 32, 48, 64).
-- 1–50 passwords per batch, each with its own copy and regenerate buttons; tap a row to feature it. On the main card, **Generate at once** gives one-tap sizes — 1, 5, 10, 25, 50.
+- 1–50 passwords per batch, each with its own copy and regenerate buttons; tap a row to feature it.
 - **No repeats, ever.** Every password generated in a session is held in memory and checked against, so no batch, row or regenerate can hand you a value you have already been given. When a settings combination runs out of new values (for example numbers only at 4 characters — 10,000 possibilities), the app says so instead of repeating one.
 - Show/hide, copy, regenerate, reset.
 
@@ -203,15 +203,13 @@ The original brief describes a future encrypted vault (AES-256-GCM via Web Crypt
 
 ## 6. Testing performed
 
-Automated headless-Chromium suites — **154 assertions, all passing**:
+Automated headless-Chromium suites — **136 assertions, all passing**:
 
 **Core app (72)** — every character-set combination including custom symbols and uppercase-only; lengths 4/16/64/128 with clamping at both ends; all eight presets; 1–50 per batch; 50 × 128 generated in under a second with all outputs unique; ambiguous-character exclusion; unique-character mode; one-of-each at length 4; the impossible-combination error path (error toast, previous batch preserved); all three generation modes with custom separators, capitalisation and appended numbers; copy feedback; reveal/mask including batch rows; per-row regenerate; reset with confirmation; ratings for strong random output, `password123` (Very Weak), `abcdefgh1234` (Weak) and `p@ssw0rd` (Very Weak); compare tool; history opt-in; reminder; a real `.txt` download (warning line, 50 password rows, stamped filename); light/dark/system themes, all 8 palettes, custom colours; mobile viewport with touch taps, no horizontal overflow; zero console errors; nothing written to storage except the appearance key.
 
 **Mobile shell and PWA (33)** — tab bar visible on phone and tablet, hidden on desktop; one screen at a time on phones; tab switching moves `aria-current`; generate from the Options tab returns to Create; bottom tab bar pinned above the safe area with content clearing it; dialogs render as bottom sheets flush to the viewport bottom; no horizontal overflow on any tab; manifest served with three icons, all icons reachable, `display: standalone`; service worker active with the app shell cached; `theme-color` meta present; desktop keeps both columns and all cards visible.
 
 **Uniqueness (15)** — 200 passwords across 20 batches with no repeat; a 50-password batch from a 10,000-value space with no internal duplicates; the space driven to exhaustion with **10,000 distinct 4-digit values** and zero repeats, ending in the “only N different passwords exist” message while the previous batch stays on screen; 40 consecutive regenerations all different; no value from before a reset reappearing after it; 100 passphrases all different; the session counter rendering; nothing but appearance preferences in storage.
-
-**Batch sizes (18)** — the 1 / 5 / 10 / 25 / 50 chips generate that many in one tap; 10 and 25 come out all different and 16 characters long; the pressed chip follows the Options slider and clears on a non-preset number; on a 390 px phone the chips are on the Create tab and produce 10 with no overflow.
 
 ---
 
