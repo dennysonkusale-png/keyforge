@@ -74,11 +74,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk keyforge.apk
-          gh release view v1.2.1 >/dev/null 2>&1 || gh release create v1.2.1 \
-            --title "KeyForge v1.2.1 — Android APK" \
+          gh release view v1.3.0 >/dev/null 2>&1 || gh release create v1.3.0 \
+            --title "KeyForge v1.3.0 — Android APK" \
             --notes "Android build of KeyForge, wrapped with Capacitor and signed with the project key in signing/, so future builds install over this one as an update.
 
           Install: allow installs from unknown sources, then open the APK. The app runs fully offline and asks for no permissions.
 
           Coming from v1.1.0/v1.2.0: uninstall that one first — it was signed with a throwaway debug key. After this version, updates install in place."
-          gh release upload v1.2.1 keyforge.apk --clobber
+          gh release upload v1.3.0 keyforge.apk --clobber
